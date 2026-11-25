@@ -2,6 +2,17 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('electronAPI', {
   launchApp: (appConfig) => ipcRenderer.invoke('launch-app', appConfig),
+  stopApp: (cfg) => ipcRenderer.invoke('stop-app', cfg),
+  getRunningStates: (list) => ipcRenderer.invoke('get-running-states', list),
+  onAppStatusChanged: (callback) => {
+    const listener = (_event, val) => callback(val);
+    ipcRenderer.on('app-status-changed', listener);
+    return () => ipcRenderer.removeListener('app-status-changed', listener);
+  },
+  openLocation: (targetPath) => ipcRenderer.invoke('open-location', targetPath),
+  getSystemStats: () => ipcRenderer.invoke('get-system-stats'),
+  getSensorStats: () => ipcRenderer.invoke('get-sensor-stats'),
+  setPowerTracking: (on) => ipcRenderer.invoke('set-power-tracking', on === true),
   getFileIcon: (targetPath) => ipcRenderer.invoke('get-file-icon', targetPath),
   getFileInfo: (targetPath) => ipcRenderer.invoke('get-file-info', targetPath),
   getPathForFile: (file) => {
@@ -14,7 +25,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     }
     return file?.path || '';
   },
-  scanShortcuts: () => ipcRenderer.invoke('scan-shortcuts'),
+  scanShortcuts: (opts) => ipcRenderer.invoke('scan-shortcuts', opts),
   selectFile: () => ipcRenderer.invoke('select-file'),
   selectFolder: () => ipcRenderer.invoke('select-folder'),
   setLayoutMode: (mode) => ipcRenderer.invoke('set-layout-mode', mode),

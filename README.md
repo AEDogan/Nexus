@@ -24,7 +24,7 @@
 - **Application Dock & Quick Launcher:** Instant one-click launch for desktop tools, web links, and custom executables.
 - **Interactive Widgets:** System clock, calendar, weather forecast, quick notes, and resource tracking.
 - **Lightweight & High Performance:** Built on Vite and optimized Electron runtime for minimal memory overhead.
-- **Desktop Integration:** Native Windows system tray support, auto-hide, draggable overlay, and hotkeys.
+- **Desktop Integration:** Native Windows system tray support, auto-hide and draggable overlay.
 
 ### 🛠️ Tech Stack
 - **Framework:** React 19, TypeScript, Vite
@@ -56,7 +56,7 @@ npm run build:setup
 - **Uygulama Yuvası (Dock) & Hızlı Başlatıcı:** Sık kullanılan programlara, dosyalara ve bağlantılara tek tıkla anında erişim.
 - **Modüler Araçlar (Widgets):** Saat, takvim, hava durumu, hızlı notlar ve sistem kaynak göstergeleri.
 - **Düşük Kaynak Tüketimi:** Vite ve optimize Electron mimarisi sayesinde minimum RAM ve CPU kullanımı.
-- **Masaüstü Entegrasyonu:** Windows sistem tepsisi (system tray) desteği, taşınabilir pencere ve kısayol tuşları.
+- **Masaüstü Entegrasyonu:** Windows sistem tepsisi (system tray) desteği ve taşınabilir pencere.
 
 ### 🛠️ Teknoloji Yığını
 - **Arayüz:** React 19, TypeScript, Vite

@@ -1,14 +1,16 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { NexusApp, ThemeId, ToastMessage, LayoutMode, SortMode } from './types';
-import { THEMES } from './themes';
-import { INITIAL_APPS, INITIAL_CATEGORIES } from './initialData';
-import { AppCard } from './components/AppCard';
-import { AppIcon } from './components/AppIcon';
-import { SettingsModal } from './components/SettingsModal';
-import { AppModal } from './components/AppModal';
-import { CategoryModal } from './components/CategoryModal';
-import { ToastContainer } from './components/Toast';
-import { NexusLogo, NexusLogoStyle } from './components/NexusLogo';
+import { THEMES } from './data/themes';
+import { INITIAL_APPS, INITIAL_CATEGORIES } from './data/initialData';
+import { AppCard } from './components/cards/AppCard';
+import { AppIcon } from './components/cards/AppIcon';
+import { SettingsModal } from './components/modals/SettingsModal';
+import { AppModal } from './components/modals/AppModal';
+import { CategoryModal } from './components/modals/CategoryModal';
+import { ToastContainer } from './components/common/Toast';
+import { WidgetPanel } from './components/widgets/WidgetPanel';
+import { DiscoverBanner, DiscoveredShortcut } from './components/common/DiscoverBanner';
+import { NexusLogo, NexusLogoStyle } from './components/common/NexusLogo';
 import {
   Search,
   Settings,
@@ -388,6 +390,21 @@ export default function App() {
   const [forceKill, setForceKill] = useState(() => localStorage.getItem('nexus_force_kill') === 'true');
 
   useEffect(() => { localStorage.setItem('nexus_auto_start', String(autoStart)); }, [autoStart]);
+  // Windows'taki gerçek "başlangıçta çalıştır" durumunu oku (tepsi menüsüyle de değişebilir)
+  useEffect(() => {
+    const a = typeof window !== 'undefined' ? (window as any).electronAPI : null;
+    if (!a?.getAutoStart) return;
+    const read = () => a.getAutoStart().then((v: boolean) => setAutoStart(Boolean(v))).catch(() => {});
+    read();
+    window.addEventListener('focus', read);
+    return () => window.removeEventListener('focus', read);
+  }, []);
+  const toggleAutoStart = async () => {
+    const a = typeof window !== 'undefined' ? (window as any).electronAPI : null;
+    if (!a?.setAutoStart) { setAutoStart(!autoStart); return; }
+    const actual = await a.setAutoStart(!autoStart);
+    setAutoStart(Boolean(actual));
+  };
   useEffect(() => { localStorage.setItem('nexus_auto_discover', String(autoDiscover)); }, [autoDiscover]);
   useEffect(() => { localStorage.setItem('nexus_force_kill', String(forceKill)); }, [forceKill]);
 
@@ -447,90 +464,203 @@ export default function App() {
   // --- ACTIONS ---
   const launchingSetRef = React.useRef<Set<string>>(new Set());
 
+  const api = typeof window !== 'undefined' ? (window as any).electronAPI : null;
+
+  // Çalışma grubunun üyeleri: önce kimlik, sonra ad ile eşleşir (eski kayıtlar ad tutar)
+  const resolveGroupMembers = (group: NexusApp, list: NexusApp[]) => {
+    const found: NexusApp[] = [];
+    const missing: string[] = [];
+    for (const ref of group.subApps || []) {
+      const m =
+        list.find((a) => a.id === ref) ||
+        list.find((a) => a.name.toLocaleLowerCase('tr') === String(ref).toLocaleLowerCase('tr'));
+      if (m && m.type !== 'group' && m.id !== group.id) found.push(m);
+      else missing.push(String(ref));
+    }
+    return { found, missing };
+  };
+
+  const markLaunched = (id: string, running: boolean, updatedPath?: string) => {
+    setApps((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              path: updatedPath || item.path,
+              status: running ? 'running' : item.status,
+              lastRun: 'Az önce',
+              lastRunTime: Date.now(),
+              runCount: (item.runCount || 0) + 1
+            }
+          : item
+      )
+    );
+  };
+
+  // Tek bir öğeyi başlatır; hata olursa bildirim gösterir. Başarıda bildirim yok (kullanıcı isteği).
+  const launchOne = async (app: NexusApp): Promise<boolean> => {
+    if (!api?.launchApp) return false;
+    try {
+      const res = await api.launchApp({
+        id: app.id,
+        path: app.path,
+        name: app.name,
+        arguments: app.arguments,
+        workingDirectory: app.workingDirectory,
+        type: app.type,
+        runAsAdmin: Boolean(app.runAsAdmin)
+      });
+      if (!res || res.success === false) {
+        addToast(`${app.name} başlatılamadı`, res?.error || 'Bilinmeyen hata', 'error');
+        return false;
+      }
+      markLaunched(app.id, res.tracked !== false, res.updatedPath || undefined);
+      return true;
+    } catch (err: any) {
+      console.error('Launch failed via Electron', err);
+      addToast(`${app.name} başlatılamadı`, err?.message || 'Bilinmeyen hata', 'error');
+      return false;
+    }
+  };
+
   const handleLaunch = async (app: NexusApp) => {
     if (launchingSetRef.current.has(app.id)) return;
     launchingSetRef.current.add(app.id);
-
     try {
-      let updatedPath: string | undefined = undefined;
-      if (typeof window !== 'undefined' && (window as any).electronAPI?.launchApp) {
-        try {
-          const res = await (window as any).electronAPI.launchApp({
-            path: app.path,
-            name: app.name,
-            arguments: app.arguments,
-            workingDirectory: app.workingDirectory,
-            type: app.type
-          });
-
-          if (res && res.success === false) {
-            addToast('Uygulama Başlatılamadı', res.error || 'Bilinmeyen hata', 'error');
-            return;
-          }
-
-          if (res && res.updatedPath) {
-            updatedPath = res.updatedPath;
-          }
-        } catch (err: any) {
-          console.error('Launch failed via Electron', err);
-          addToast('Uygulama Başlatılamadı', err?.message || 'Bilinmeyen hata', 'error');
+      if (app.type === 'group') {
+        const { found, missing } = resolveGroupMembers(app, apps);
+        if (found.length === 0) {
+          addToast('Çalışma grubu boş', 'Gruba kütüphanedeki uygulamalardan en az birini ekleyin.', 'error');
           return;
         }
+        if (missing.length > 0) {
+          addToast('Bazı grup üyeleri bulunamadı', missing.join(', '), 'warning');
+        }
+        let started = 0;
+        for (let i = 0; i < found.length; i++) {
+          if (i > 0) await new Promise((r) => setTimeout(r, 600));
+          if (await launchOne(found[i])) started++;
+        }
+        if (started > 0) markLaunched(app.id, true);
+        return;
       }
-
-      setApps((prev) =>
-        prev.map((item) =>
-          item.id === app.id
-            ? {
-                ...item,
-                path: updatedPath || item.path,
-                status: 'running',
-                lastRun: 'Az önce',
-                lastRunTime: Date.now(),
-                runCount: (item.runCount || 0) + 1
-              }
-            : item
-        )
-      );
-
-      if (app.type === 'group') {
-        const subList = app.subApps ? app.subApps.join(' ➔ ') : 'Araçlar';
-        addToast(
-          'Çalışma Grubu Başlatılıyor',
-          `${app.name} ortamı sıralı hazırlanıyor: ${subList}`,
-          'success'
-        );
-      } else if (app.type === 'project') {
-        addToast(
-          'Proje Çalışma Alanı Açıldı',
-          `${app.name} projesi (${app.path || 'Yerel'}) başlatıldı.`,
-          'success'
-        );
-      } else {
-        addToast(
-          'Uygulama Başlatıldı',
-          `${app.name} (${app.type.toUpperCase()}) başarıyla çalıştırıldı.`,
-          'success'
-        );
-      }
+      await launchOne(app);
     } finally {
       setTimeout(() => launchingSetRef.current.delete(app.id), 1200);
     }
   };
 
-  const handleStop = (app: NexusApp) => {
-    setApps((prev) =>
-      prev.map((item) => (item.id === app.id ? { ...item, status: 'idle' } : item))
-    );
-    addToast('Uygulama Kapatıldı', `${app.name} süreci sonlandırıldı.`, 'info');
+  const stopOne = async (app: NexusApp): Promise<boolean> => {
+    if (!api?.stopApp) return false;
+    const res = await api.stopApp({ id: app.id, path: app.path, force: forceKill });
+    if (res?.success) {
+      setApps((prev) => prev.map((item) => (item.id === app.id ? { ...item, status: 'idle' } : item)));
+      return true;
+    }
+    addToast(`${app.name} kapatılamadı`, res?.error || 'Bilinmeyen hata', 'error');
+    return false;
   };
 
-  const handleRestart = (app: NexusApp) => {
-    handleStop(app);
-    setTimeout(() => {
-      handleLaunch(app);
-      addToast('Yeniden Başlatıldı', `${app.name} yeniden başlatılıyor.`, 'info');
-    }, 400);
+  const handleStop = async (app: NexusApp): Promise<boolean> => {
+    if (app.type === 'group') {
+      const { found } = resolveGroupMembers(app, apps);
+      let ok = false;
+      for (const m of found) if (m.status === 'running' && (await stopOne(m))) ok = true;
+      if (!ok) addToast(`${app.name} kapatılamadı`, 'Gruptaki uygulamalardan hiçbiri çalışmıyor.', 'info');
+      setApps((prev) => prev.map((item) => (item.id === app.id ? { ...item, status: 'idle' } : item)));
+      return ok;
+    }
+    return stopOne(app);
+  };
+
+  const handleRestart = async (app: NexusApp) => {
+    await handleStop(app);
+    // Kapanmanın tamamlanması için kısa bekleme
+    await new Promise((r) => setTimeout(r, 1200));
+    await handleLaunch(app);
+  };
+
+  // Gerçek çalışma durumunu Windows'tan oku (açılışta ve pencereye her dönüşte)
+  const appsRef = React.useRef(apps);
+  appsRef.current = apps;
+  useEffect(() => {
+    if (!api?.getRunningStates) return;
+    let cancelled = false;
+    const sync = async () => {
+      const list = appsRef.current.filter((a) => a.path && a.type !== 'group').map((a) => ({ id: a.id, path: a.path }));
+      const states = await api.getRunningStates(list);
+      if (cancelled || !states) return;
+      setApps((prev) => {
+        let changed = false;
+        const next = prev.map((item) => {
+          if (item.type === 'group') {
+            const anyRunning = resolveGroupMembers(item, prev).found.some((m) => states[m.id]);
+            const want = anyRunning ? 'running' : 'idle';
+            if ((item.status || 'idle') !== want) { changed = true; return { ...item, status: want as NexusApp['status'] }; }
+            return item;
+          }
+          if (!(item.id in states)) return item;
+          const want = states[item.id] ? 'running' : 'idle';
+          if ((item.status || 'idle') !== want) { changed = true; return { ...item, status: want as NexusApp['status'] }; }
+          return item;
+        });
+        return changed ? next : prev;
+      });
+    };
+    sync();
+    window.addEventListener('focus', sync);
+    const off = api.onAppStatusChanged?.((v: { id: string; running: boolean }) => {
+      setApps((prev) => prev.map((item) => (item.id === v.id ? { ...item, status: v.running ? 'running' : 'idle' } : item)));
+      // Grup kartlarının durumu üyelere bağlı: tam eşitleme
+      sync();
+    });
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', sync);
+      if (typeof off === 'function') off();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Otomatik keşifte bulunan kısayolları kütüphaneye ekle (ikonlar sonra otomatik çıkarılır)
+  const handleAddDiscovered = (items: DiscoveredShortcut[]) => {
+    const cat = activeCategory !== 'Tümü' && activeCategory !== 'Favoriler'
+      ? activeCategory
+      : (categories.find((c) => c !== 'Tümü' && c !== 'Favoriler') || 'Genel');
+    const existing = new Set(apps.map((a) => (a.path || '').toLowerCase()));
+    const fresh = items.filter((i) => !existing.has(i.path.toLowerCase()));
+    if (fresh.length === 0) return;
+    const now = Date.now();
+    const newApps: NexusApp[] = fresh.map((i, idx) => ({
+      id: `app-${now}-${idx}`,
+      name: i.name,
+      category: cat,
+      type: 'exe',
+      path: i.path,
+      arguments: '',
+      workingDirectory: '',
+      runAsAdmin: false,
+      version: '1.0.0',
+      description: '',
+      icon: i.name,
+      favorite: false,
+      tags: ['Genel'],
+      lastRun: 'Henüz çalıştırılmadı',
+      runCount: 0,
+      status: 'idle'
+    }));
+    setApps((prev) => [...newApps, ...prev]);
+    addToast('Kısayollar eklendi', `${newApps.length} kısayol "${cat}" kategorisine eklendi.`, 'success');
+  };
+
+  const handleOpenLocation = async (item: NexusApp) => {
+    const target = item.path || item.workingDirectory;
+    if (!target || !api?.openLocation) {
+      addToast('Konum açılamadı', 'Bu öğenin bir dosya yolu yok.', 'error');
+      return;
+    }
+    const res = await api.openLocation(target);
+    if (!res?.success) addToast('Konum açılamadı', res?.error || 'Bilinmeyen hata', 'error');
   };
 
   const handleToggleFavorite = (app: NexusApp) => {
@@ -992,7 +1122,7 @@ export default function App() {
       onDragOver={handleWindowDragOver}
       onDragLeave={handleWindowDragLeave}
       onDrop={handleWindowDrop}
-      className={`min-h-screen font-sans flex flex-col selection:bg-teal-500/20 select-none overflow-x-hidden relative transition-colors duration-300 rounded-[16px] overflow-hidden ${
+      className={`h-screen font-sans flex flex-col selection:bg-teal-500/20 select-none overflow-x-hidden relative transition-colors duration-300 rounded-[16px] overflow-hidden ${
         isDock ? 'p-3 sm:p-4' : 'p-5 sm:p-6'
       }`}
       style={{
@@ -1523,7 +1653,7 @@ export default function App() {
                     <div
                       className="w-9 h-9 flex items-center justify-center shrink-0 drop-shadow-sm group-hover:scale-110 group-active:scale-90 transition-transform duration-150"
                     >
-                      <AppIcon name={app.name} icon={app.icon} customUrl={app.iconDataUrl} iconDataUrl={app.iconDataUrl} size={28} />
+                      <AppIcon name={app.name} icon={app.icon} type={app.type} customUrl={app.iconDataUrl} iconDataUrl={app.iconDataUrl} size={28} />
                     </div>
                     <span
                       className="text-[10px] font-bold text-center truncate w-full group-hover:text-teal-400 transition-colors"
@@ -1542,8 +1672,16 @@ export default function App() {
         </div>
       )}
 
-      {/* COMPACT APP GRID */}
-      <div className="flex-1 flex flex-col overflow-y-auto pr-1 sm:pr-2 custom-scrollbar">
+      {/* COMPACT APP GRID (widget'lar ve keşif bandı da bu kaydırma alanında) */}
+      <div data-testid="main-scroll" className="flex-1 flex flex-col overflow-y-auto pr-1 sm:pr-2 custom-scrollbar">
+        <DiscoverBanner enabled={autoDiscover} apps={apps} theme={currentTheme} onAdd={handleAddDiscovered} />
+        <WidgetPanel
+          theme={currentTheme}
+          cardBg={computedCardBg}
+          textColor={adaptiveTextColor}
+          textShadow={adaptiveTextShadow}
+          columns={isDock || isFloating ? 2 : 4}
+        />
         {sortedApps.length === 0 ? (
           <div
             className="flex-1 min-h-[200px] flex flex-col items-center justify-center rounded-3xl p-6 text-center border border-dashed"
@@ -1615,13 +1753,7 @@ export default function App() {
                   setEditingApp(item);
                   setIsAppModalOpen(true);
                 }}
-                onOpenLocation={(item) => {
-                  addToast(
-                    'Konum Açılıyor',
-                    `${item.path || item.workingDirectory || 'Klasör'} Explorer ile açılıyor.`,
-                    'info'
-                  );
-                }}
+                onOpenLocation={handleOpenLocation}
                 onRemove={handleRemoveApp}
               />
             ))}
@@ -1643,7 +1775,7 @@ export default function App() {
         layoutMode={layoutMode}
         onLayoutModeChange={setLayoutMode}
         autoStart={autoStart}
-        onToggleAutoStart={() => setAutoStart(!autoStart)}
+        onToggleAutoStart={toggleAutoStart}
         autoDiscover={autoDiscover}
         onToggleAutoDiscover={() => setAutoDiscover(!autoDiscover)}
         forceKill={forceKill}
@@ -1658,6 +1790,7 @@ export default function App() {
           setEditingApp(null);
         }}
         onSave={handleSaveApp}
+        allApps={apps}
         categories={categories}
         initialApp={editingApp}
         defaultCategory={activeCategory}

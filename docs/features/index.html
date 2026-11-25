@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEXUS widgets and features</title>
+<link rel="icon" href="../img/logo.png">
+<style>
+/* Yumi carousel mekaniği (sürükle / oklar / otomatik dönüş), karakter yerine NEXUS kartları. Dil: ?lang=tr */
+:root{--night:#06121c;--cyan:#22d3ee;--mint:#5eead4}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:transparent;overflow:hidden;font-family:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,sans-serif;-webkit-user-select:none;user-select:none}
+.stage{position:absolute;inset:0;border-radius:24px;overflow:hidden;cursor:grab;touch-action:pan-y;
+  background:radial-gradient(60% 55% at 50% 42%,#0f3d4d 0%,transparent 70%),linear-gradient(180deg,#0a1f2c,var(--night))}
+.stage.drag{cursor:grabbing}
+.rail{position:absolute;left:12%;right:12%;top:5%;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,#22d3eeaa,transparent)}
+.floor{position:absolute;left:15%;right:15%;bottom:13%;height:14%;border-radius:50%;background:radial-gradient(ellipse at center,rgba(94,234,212,.20),transparent 70%)}
+.ring{position:absolute;inset:0;z-index:1} /* kartlar kendi katmanında: oklar, gölge ve yazılar hep üstte */
+.item{position:absolute;left:50%;bottom:19%;transform-origin:50% 100%;will-change:transform,filter}
+.card{height:var(--h);width:calc(var(--h)*.74);border-radius:24px;padding:calc(var(--h)*.065);display:flex;flex-direction:column;
+  background:linear-gradient(160deg,#1d3d4d,#102835);border:1px solid #ffffff30;box-shadow:0 24px 60px #0009,inset 0 1px 0 #ffffff30;color:#e6f7f9}
+.card .head{display:flex;align-items:center;gap:8px;font-size:calc(var(--h)*.042);font-weight:700;letter-spacing:.1em;color:#9cc7d2;text-transform:uppercase}
+.card .head svg{width:calc(var(--h)*.06);height:calc(var(--h)*.06);color:var(--cyan)}
+.card .vis{flex:1;display:grid;place-items:center;margin:calc(var(--h)*.03) 0}
+.card p{font-size:calc(var(--h)*.043);line-height:1.45;color:#b9d3dc}
+.big{font-family:Consolas,"Cascadia Mono",monospace;font-weight:700;font-size:calc(var(--h)*.12);color:#fff;text-align:center;line-height:1.1}
+.small{display:block;font-family:"Segoe UI",sans-serif;font-weight:500;font-size:calc(var(--h)*.042);color:#8fb3bf;margin-top:6px}
+.gauge{width:calc(var(--h)*.34);height:calc(var(--h)*.34);border-radius:50%;background:conic-gradient(var(--cyan) calc(var(--v)*1%),#ffffff1c 0);display:grid;place-items:center}
+.gauge span{width:78%;height:78%;border-radius:50%;background:#0b2230;display:grid;place-items:center;font-weight:700;font-size:calc(var(--h)*.06)}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(var(--h)*.025);width:100%}
+.tiles i{aspect-ratio:1;border-radius:12px;display:grid;place-items:center;font-style:normal;font-weight:700;color:#fff;font-size:calc(var(--h)*.05)}
+.tiles i.on{box-shadow:0 0 0 2px var(--mint)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;width:100%;font-size:calc(var(--h)*.036);text-align:center;color:#b9d3dc}
+.cal b{color:#7fa3ae;font-weight:600}.cal .t{background:var(--cyan);color:#06121c;border-radius:6px;font-weight:700}
+.lines{width:100%;display:grid;gap:8px}.lines i{display:block;height:9px;border-radius:5px;background:#ffffff26}
+.sw{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;width:100%}.sw i{aspect-ratio:1;border-radius:50%;border:2px solid #ffffff40}
+.spark{width:100%;height:calc(var(--h)*.16)}
+.shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,var(--night) 0%,rgba(6,18,28,.7) 14%,transparent 34%,transparent 66%,rgba(6,18,28,.7) 86%,var(--night) 100%);z-index:50}
+.info{position:absolute;left:0;right:0;bottom:4.5%;text-align:center;z-index:60;pointer-events:none}
+.name{color:#fff;font-weight:650;font-size:clamp(18px,3.6vh,30px);letter-spacing:.02em}
+.dots{display:flex;justify-content:center;gap:7px;margin-top:10px;pointer-events:auto}
+.dots button{width:8px;height:8px;border-radius:4px;border:0;background:#ffffff38;cursor:pointer;transition:width .25s,background .25s}
+.dots button.on{width:24px;background:var(--mint)}
+.nav{position:absolute;top:44%;z-index:70;width:44px;height:44px;border-radius:50%;border:1px solid #ffffff30;background:#06121ccc;color:#fff;font-size:20px;cursor:pointer;display:grid;place-items:center;transition:background .2s}
+.nav:hover{background:#0d9488}.prev{left:2.5%}.next{right:2.5%}
+.hint{position:absolute;top:8%;left:0;right:0;text-align:center;color:#7f97a6;font-size:13px;z-index:60;transition:opacity .6s}
+@media (max-width:560px){.nav{display:none}}
+</style>
+</head>
+<body>
+<div class="stage" id="stage" aria-roledescription="carousel">
+  <div class="rail"></div><div class="floor"></div>
+  <div class="ring" id="ring"></div>
+  <div class="shade"></div>
+  <div class="hint" id="hint"></div>
+  <button class="nav prev" id="prev">‹</button>
+  <button class="nav next" id="next">›</button>
+  <div class="info"><div class="name" id="name"></div><div class="dots" id="dots"></div></div>
+</div>
+<script>
+const LANG = new URLSearchParams(location.search).get('lang') === 'tr' ? 'tr' : 'en';
+document.documentElement.lang = LANG;
+const UI = {
+  en: { hint: '← drag to browse →', prev: 'Previous', next: 'Next', label: 'NEXUS widgets and features' },
+  tr: { hint: '← sürükleyerek gez →', prev: 'Önceki', next: 'Sonraki', label: 'NEXUS widget\'ları ve özellikleri' }
+}[LANG];
+// Lucide (ISC) ikonları
+const I = {
+  rocket:'<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/>',
+  layers:'<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/>',
+  search:'<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  power:'<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/>',
+  cpu:'<rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/>',
+  gpu:'<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  zap:'<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+  ram:'<path d="M6 19v-3M10 19v-3M14 19v-3M18 19v-3M8 11V9M16 11V9M12 11V9"/><path d="M2 15h20M2 7a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v1.1a2 2 0 0 0 0 3.837V17a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5.1a2 2 0 0 0 0-3.837Z"/>',
+  clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  cloud:'<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+  cal:'<path d="M8 2v4M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+  note:'<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M10 13H8M16 17H8"/>',
+  palette:'<circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.93 0 1.65-.75 1.65-1.69 0-.44-.18-.84-.44-1.13-.29-.29-.44-.65-.44-1.13a1.64 1.64 0 0 1 1.67-1.67h2c3.05 0 5.56-2.5 5.56-5.55C21.97 6.01 17.46 2 12 2z"/>'
+};
+const svg = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${I[k]}</svg>`;
+const spark = (pts) => `<svg class="spark" viewBox="0 0 100 30" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="#22d3ee" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+const tiles = (on) => `<div class="tiles">${['#6366f1','#0ea5e9','#ec4899','#f59e0b','#10b981','#8b5cf6'].map((c,i)=>`<i class="${on.includes(i)?'on':''}" style="background:${c}">${'ABCDEF'[i]}</i>`).join('')}</div>`;
+const cal = () => { const d = ['M','T','W','T','F','S','S']; let h = d.map(x=>`<b>${x}</b>`).join(''); for (let i=1;i<=28;i++) h += `<span class="${i===25?'t':''}">${i}</span>`; return `<div class="cal">${h}</div>`; };
+const gauge = (v, t) => `<div class="gauge" style="--v:${v}"><span>${t}</span></div>`;
+const T = {
+  en: [
+    ['rocket','Launcher', tiles([0,1]), 'Programs, files, folders, scripts and links. One click to start.'],
+    ['layers','Work groups', tiles([0,1,2,3]), 'Open a whole set of apps together with one click.'],
+    ['search','Auto-discovery', '<div class="big">+12<span class="small">apps found</span></div>', 'Finds your Start menu and desktop shortcuts and suggests them.'],
+    ['power','Start · stop · restart', tiles([1]), 'See what is running and close or restart it from its card.'],
+    ['cpu','CPU & temperature', gauge(24,'24%'), 'Live CPU usage and temperature, with a history graph.'],
+    ['gpu','GPU & temperature', gauge(18,'33°C'), 'Usage, temperature and VRAM for every graphics card.'],
+    ['zap','Power meter', '<div class="big">41 W<span class="small">12.5 Wh since start</span></div>', 'Instant CPU + GPU watts and a running total, like an electricity meter.'],
+    ['ram','RAM', gauge(30,'30%'), 'Memory in use at a glance.'],
+    ['clock','Clock', '<div class="big">21:55<span class="small">Wed, 25 November</span></div>', 'Time and date, always in view.'],
+    ['cloud','Weather', '<div class="big">14°<span class="small">Partly cloudy</span></div>', 'Type your city once and see the forecast.'],
+    ['cal','Calendar', cal(), 'A compact month view with today highlighted.'],
+    ['note','Notes', '<div class="lines"><i style="width:90%"></i><i style="width:70%"></i><i style="width:82%"></i><i style="width:55%"></i></div>', 'Quick notes that are saved automatically.'],
+    ['palette','Glass themes', '<div class="sw"><i style="background:#0d9488"></i><i style="background:#0284c7"></i><i style="background:#9333ea"></i><i style="background:#e11d48"></i><i style="background:#1e1b4b"></i></div>', 'Ten light and dark glass themes with adjustable transparency.']
+  ],
+  tr: [
+    ['rocket','Başlatıcı', tiles([0,1]), 'Programlar, dosyalar, klasörler, betikler ve bağlantılar. Tek tıkla aç.'],
+    ['layers','Çalışma grupları', tiles([0,1,2,3]), 'Bir uygulama setini tek tıkla birlikte aç.'],
+    ['search','Otomatik keşif', '<div class="big">+12<span class="small">uygulama bulundu</span></div>', 'Başlat menüsü ve masaüstü kısayollarını bulup önerir.'],
+    ['power','Başlat · kapat · yeniden başlat', tiles([1]), 'Neyin çalıştığını gör; kartından kapat ya da yeniden başlat.'],
+    ['cpu','CPU ve sıcaklık', gauge(24,'%24'), 'Canlı CPU kullanımı ve sıcaklığı, geçmiş grafiğiyle.'],
+    ['gpu','GPU ve sıcaklık', gauge(18,'33°C'), 'Her ekran kartı için kullanım, sıcaklık ve VRAM.'],
+    ['zap','Güç sayacı', '<div class="big">41 W<span class="small">açılıştan beri 12,5 Wh</span></div>', 'Anlık CPU + GPU watt ve elektrik sayacı gibi biriken toplam.'],
+    ['ram','RAM', gauge(30,'%30'), 'Kullanılan bellek bir bakışta.'],
+    ['clock','Saat', '<div class="big">21:55<span class="small">25 Kasım Çarşamba</span></div>', 'Saat ve tarih hep gözünün önünde.'],
+    ['cloud','Hava durumu', '<div class="big">14°<span class="small">Parçalı bulutlu</span></div>', 'Şehrini bir kez yaz, tahmini gör.'],
+    ['cal','Takvim', cal().replace(/<b>M<\/b><b>T<\/b><b>W<\/b><b>T<\/b><b>F<\/b><b>S<\/b><b>S<\/b>/, '<b>Pt</b><b>Sa</b><b>Ça</b><b>Pe</b><b>Cu</b><b>Ct</b><b>Pz</b>'), 'Bugünü vurgulayan sade bir ay görünümü.'],
+    ['note','Not', '<div class="lines"><i style="width:90%"></i><i style="width:70%"></i><i style="width:82%"></i><i style="width:55%"></i></div>', 'Kendiliğinden kaydedilen hızlı notlar.'],
+    ['palette','Cam temalar', '<div class="sw"><i style="background:#0d9488"></i><i style="background:#0284c7"></i><i style="background:#9333ea"></i><i style="background:#e11d48"></i><i style="background:#1e1b4b"></i></div>', 'Ayarlanabilir saydamlıkla on açık ve koyu cam tema.']
+  ]
+}[LANG];
+// CPU kartına mini grafik
+T[4][2] += spark('0,22 10,18 20,20 30,12 40,15 50,9 60,14 70,8 80,11 90,6 100,9');
+
+const AUTO_MS = 3200, RESUME_MS = 6000;
+const ring = document.getElementById('ring'), stage = document.getElementById('stage');
+const nameEl = document.getElementById('name'), dotsEl = document.getElementById('dots');
+stage.setAttribute('aria-label', UI.label);
+document.getElementById('hint').textContent = UI.hint;
+document.getElementById('prev').setAttribute('aria-label', UI.prev);
+document.getElementById('next').setAttribute('aria-label', UI.next);
+const N = T.length;
+const els = T.map(([icon, title, vis, text], i) => {
+  const d = document.createElement('div'); d.className = 'item';
+  d.innerHTML = `<div class="card"><div class="head">${svg(icon)}${title}</div><div class="vis">${vis}</div><p>${text}</p></div>`;
+  ring.appendChild(d);
+  const b = document.createElement('button'); b.setAttribute('aria-label', title); b.onclick = () => { goTo(i); pauseAuto(); };
+  dotsEl.appendChild(b);
+  return d;
+});
+const dots = [...dotsEl.children];
+
+let pos = 0, target = 0, vel = 0, dragging = false, lastX = 0, lastT = 0, moved = 0;
+const wrap = d => ((d % N) + N + N/2) % N - N/2;
+// Kart boyu ve aralığı genişliğe göre: kartlar hiçbir genişlikte üst üste binmez.
+// Kart genişliği = 0,74·h; ölçek s(a) = 1 − 0,16·a. Komşu merkezler arası mesafe ≥ iki yarım kart + boşluk.
+const CW = 0.74, GAP = 0.06;
+function visible(){ return stage.clientWidth < 620 ? 1 : 2; }          // merkezin iki yanında gösterilen kart sayısı
+function sc(a){ return Math.max(0.5, 1 - a * 0.16); }
+function cardH(){
+  const W = stage.clientWidth, H = stage.clientHeight, v = visible();
+  // görünen kartların toplam genişliği (h=1 için): merkez + her yanda v kart + boşluklar
+  let span = CW * sc(0);
+  for (let a = 1; a <= v; a++) span += 2 * (CW * sc(a) + GAP);
+  return Math.min(H * 0.62, 420, (W * 0.94) / span);
+}
+// a ile a−1 arasındaki merkez mesafesi (h cinsinden)
+function gapAt(a){ return CW * (sc(a - 1) + sc(a)) / 2 + GAP; }
+function offset(d){ // d: kesirli konum farkı → merkezden px uzaklık (h=1)
+  const a = Math.abs(d); let x = 0, i = 1;
+  for (; i <= Math.floor(a); i++) x += gapAt(i);
+  x += (a - Math.floor(a)) * gapAt(i);
+  return Math.sign(d) * x;
+}
+function stepSize(){ return gapAt(1) * cardH(); }
+function layout(){
+  const h = cardH();
+  stage.style.setProperty('--h', h + 'px');
+  els.forEach((el,i) => {
+    const d = wrap(i - pos), a = Math.abs(d);
+    const x = offset(d) * h;
+    const s = sc(a);
+    const br = Math.max(0.3, 1 - a * 0.3);
+    el.style.transform = `translateX(calc(-50% + ${x}px)) translateY(${-a * h * 0.02}px) scale(${s})`;
+    el.style.filter = a < 0.05 ? 'none' : `brightness(${br}) saturate(${Math.max(0.4, 1 - a * 0.2)})`;
+    el.style.zIndex = String(100 - Math.round(a * 10));
+    el.style.opacity = a > visible() + 0.5 ? 0 : Math.min(1, visible() + 0.5 - a);
+  });
+  const c = ((Math.round(pos) % N) + N) % N;
+  if (nameEl.dataset.i !== String(c)) {
+    nameEl.dataset.i = c; nameEl.textContent = T[c][1];
+    dots.forEach((b,i) => b.classList.toggle('on', i === c));
+  }
+}
+function tick(){
+  if (!dragging) {
+    if (Math.abs(vel) > 0.0005) { target = Math.round(pos + vel * 10); vel = 0; }
+    pos += (target - pos) * 0.12;
+    if (Math.abs(target - pos) < 0.0005) pos = target;
+  }
+  layout(); requestAnimationFrame(tick);
+}
+function goTo(i){ target = target + wrap(i - target); }
+function step(k){ target = Math.round(target) + k; }
+let autoTimer = null, resumeTimer = null;
+function startAuto(){ stopAuto(); autoTimer = setInterval(() => step(1), AUTO_MS); }
+function stopAuto(){ clearInterval(autoTimer); autoTimer = null; }
+function pauseAuto(){ stopAuto(); clearTimeout(resumeTimer); resumeTimer = setTimeout(startAuto, RESUME_MS); hideHint(); }
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+stage.addEventListener('pointerdown', e => {
+  if (e.target.closest('button')) return;
+  dragging = true; moved = 0; lastX = e.clientX; lastT = performance.now(); vel = 0;
+  stage.classList.add('drag'); stage.setPointerCapture(e.pointerId); pauseAuto();
+});
+stage.addEventListener('pointermove', e => {
+  if (!dragging) return;
+  const dx = e.clientX - lastX, now = performance.now(), dt = Math.max(1, now - lastT);
+  const stepPx = stepSize();
+  pos -= dx / stepPx; target = pos; vel = (-dx / stepPx) / dt * 16 * 0.6 + vel * 0.4;
+  lastX = e.clientX; lastT = now; moved += Math.abs(dx);
+});
+const end = () => { if (!dragging) return; dragging = false; stage.classList.remove('drag'); if (moved < 4) vel = 0; target = Math.round(pos + vel * 10); vel = 0; };
+stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
+stage.addEventListener('wheel', e => { if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) { e.preventDefault(); step(e.deltaX > 0 ? 1 : -1); pauseAuto(); } }, {passive:false});
+document.getElementById('prev').onclick = () => { step(-1); pauseAuto(); };
+document.getElementById('next').onclick = () => { step(1); pauseAuto(); };
+addEventListener('keydown', e => { if (e.key === 'ArrowLeft') { step(-1); pauseAuto(); } if (e.key === 'ArrowRight') { step(1); pauseAuto(); } });
+stage.addEventListener('mouseenter', stopAuto); stage.addEventListener('mouseleave', () => { clearTimeout(resumeTimer); if (!reduce) startAuto(); });
+function hideHint(){ document.getElementById('hint').style.opacity = 0; }
+setTimeout(hideHint, 4000);
+addEventListener('resize', layout);
+document.addEventListener('visibilitychange', () => document.hidden ? stopAuto() : (!reduce && startAuto()));
+tick(); if (!reduce) startAuto();
+</script>
+</body>
+</html>

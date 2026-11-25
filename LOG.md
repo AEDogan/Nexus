@@ -1,0 +1,133 @@
+# NEXUS — Çalışma Günlüğü
+
+Kısa, tarihli kayıtlar. Ayrıntılı açık işler `IS_PLANI.md`, güncel özet `DURUM.md`.
+Geçici test/deneme dosyaları `work/` altında (git'e girmez).
+
+## 25 Kasım 2026
+- İnceleme (kod değişikliği yok): tsc + vite build geçti, vitest 33/33, oxlint 0 hata / 15 uyarı.
+  `npm audit --omit=dev` 0 açık; dev bağımlılıklarda 15 açık (2 kritik, 5 yüksek). Electron 44.5.1 için yüksek seviyeli uyarı var.
+- Gizli pencereli Electron test sürücüsü (`work/harness`), ayrı userData ile:
+  - Üretim derlemesi açılıyor; dış sayfaya yönlenme engelleniyor.
+  - Dev modu boş ekran: Electron'un eklediği CSP başlığı Vite'ın gömülü betiğini engelliyor (sayfa içeriği 0).
+  - Olmayan .exe başlatılınca `success: true` dönüyor (hata yalnız kayda yazılıyor).
+  - `R&D.bat` gibi `&` içeren .bat adları çalışmıyor.
+  - Kısayol taraması 30 kısayolda 4,7–8,2 sn sürdü; ana süreç 422–853 ms kilitlendi (senkron PowerShell).
+- Kodda bulunanlar: "Otomatik keşif" ve "Zorla kapat" ayarları işlevsiz; `runAsAdmin` alanı kullanılmıyor;
+  çalışma grubu (group) kartları boş yol yüzünden başlatılamıyor; README'deki saat/hava durumu/takvim/not/kaynak widget'ları kodda yok.
+- Store engelleri: `initialData.ts` kişisel yollar içeriyor, Antigravity marka ikonları pakette, otomatik başlatma HKCU Run (MSIX'te StartupTask gerekir), appx yapılandırması yok.
+
+## 25 Kasım 2026 — Düzeltmeler (kullanıcı onayıyla, commit edilmedi)
+- `electron/main.cjs`:
+  - CSP başlığı yalnız üretimde eklenir (dev boş ekran giderildi).
+  - `launch-app`: olmayan yol hata verir; süreç gerçekten başlayınca başarı döner (`spawnDetached`).
+  - .bat/.cmd çağrısı `cmd /d /s /c "..."` ile tek tırnak çifti içinde (`&`, boşluk, parantez güvenli); argümanlar tırnağa duyarlı ayrılıyor (`parseArgs`).
+  - Kendini onarma yalnız birebir aynı dosya adını kabul ediyor.
+  - PowerShell ikon çıkarma asenkron.
+- `src/App.tsx`: başarılı başlatma bildirimleri kaldırıldı (hata bildirimi duruyor). Dış kapsayıcı `min-h-screen` yerine `h-screen`: kart listesi kendi içinde kayıyor.
+- Canlı test (`work/harness`):
+  - Olmayan exe → "Dosya bulunamadı".
+  - `R&D (test).bat "merhaba dunya"` doğru çalıştı; `D.bat` yanlışlıkla çalışmadı.
+  - Kısayol taraması 30 adet / 4,2 sn, en uzun ana süreç kilidi 15 ms.
+  - 60 kartla liste 871/1816 px, kayıyor.
+  - Dev modu içerik 13174 (önce 0).
+- tsc geçti, vitest 33/33, oxlint 0 hata, `npm run build` → `dist/` güncellendi.
+
+## 25 Kasım 2026 — İşlevsiz özellikler + widget'lar (kullanıcı isteği, commit edilmedi)
+- `electron/main.cjs`:
+  - Süreç takibi: `trackedProcs`, `lastKnownExe`, `getRunningExePaths` (tek asenkron PowerShell, yol → PID listesi).
+  - `.lnk` hedefi .exe ise doğrudan başlatılıyor (takip ve kapatma için).
+  - Yeni IPC'ler: `stop-app` (yalnız aynı tam yoldaki PID'ler, `/T`, Zorla modda `/F`), `get-running-states`, `open-location`, `get-system-stats` (Node `os`), `get-hotkey-status`.
+  - `app-status-changed` olayı.
+  - `runAsAdmin`: `Start-Process -Verb RunAs`.
+  - Ctrl+Space `globalShortcut`.
+  - `scan-shortcuts` için limit/ikon seçeneği.
+  - CSP'ye yalnız `api.open-meteo.com` ve `geocoding-api.open-meteo.com` eklendi (`index.html` dahil).
+- Arayüz:
+  - `App.tsx`: gerçek kapat/yeniden başlat, durum eşitleme, konum aç, başlangıç ayarı, grup başlatma (kimlik veya ad ile üye, eksik üye uyarısı).
+  - `AppModal.tsx`: "Çalışma grubu" türü ve üye seçimi.
+  - `SettingsModal.tsx`: kısayol durumu.
+  - Yeni: `DiscoverBanner.tsx`, `widgets/` (WidgetPanel, Clock, Weather, Calendar, Notes, System).
+- Demo verisi (`DEMO_APPS`, kişisel yollar) `src/testData.ts`'ye taşındı; yalnız testler kullanıyor. Pakette kullanıcı adı yok (kontrol edildi). İlk açılış listesi zaten boştu; önceki raporda yanlış yazılmıştı.
+- Düzeltme: önceki raporda "`scanShortcuts` hiçbir yerden çağrılmıyor" yazılmıştı; yanlış, ekleme penceresi kullanıyor. İşlevsiz olan yalnız Otomatik keşif ayarıydı.
+- Canlı test (`work/harness-features`): 26/26.
+  - exe ve .lnk: başlat, çalışıyor durumu, zorla kapat, sonra "çalışmıyor".
+  - Zorlamasız kapatmada konsol programı için anlaşılır hata.
+  - Konum aç hata yolu; CPU/RAM; Ctrl+Space kaydı; başlangıç durumu okuma.
+  - 5 widget ekleme; saat; takvimde bugün; not kaydı; hava durumu (Ankara 2°).
+  - Boyut, sürükle-sırala, kaldır; grup başlatma ve eksik üye uyarısı.
+  - Keşif bandı (214 kısayol, test için "görüldü" listesi boş); widget ve liste birlikte kayıyor.
+- Görsel kontrolde bulunan iki kusur düzeltildi: "Widget ekle" yazısı açık temada görünmüyordu; grup kartında üyesi kapanınca "çalışıyor" noktası kalıyordu.
+- tsc geçti, vitest 33/33, oxlint 0 hata / 16 uyarı, `npm run build` → `dist/`.
+
+## 25.11.2026 (3) — Kullanıcı kabulü, Ctrl+Space kaldırma, marka ikonları silme
+- Kullanıcı denedi, sorun yok: sürükle-bırak (NEX-002), Kapat, Konum aç (⋮ menüsü), Yönetici modu (Uygulama Özellikleri penceresi), widget'lar. NEX-002, 005, 006, 007, 009 kapandı.
+- Ctrl+Space kaldırıldı (kullanıcı kararı; tuşa basınca pencere gelmiyordu): `main.cjs` (`globalShortcut`, `registerHotkey`, `get-hotkey-status`), `preload.cjs` (`getHotkeyStatus`), `App.tsx` (`hotkeyStatus`), `SettingsModal.tsx` (Hızlı Başlat Kısayolu kutusu), `work/harness-features/h.cjs` (kontrol satırı).
+- `AppIcon.tsx`: 6 marka logosu çizimi ve ada göre tahmin (adında "py", "cmd", "dir", "game" geçen kartlar yanlış logo alıyordu) silindi. Yeni sıra: kendi ikonu → klasör (`type`) → grup (`type`) → sade varsayılan. Çağrılara `type` prop'u eklendi.
+- `src/assets/antigravityIcons.ts` hiçbir yerde import edilmiyor (kaynakta arandı); silinmesi gerekiyor.
+- Bu oturumda bilgisayarda komut çalıştırılamadı: yalnız esbuild/node sözdizimi kontrolü geçti. tsc/vitest/oxlint/build çalıştırılmadı.
+
+## 25.11.2026 (4) — CPU / GPU / RAM widget'ları ve sıcaklık (NEX-003)
+- Kullanıcı kararı: ayrı "CPU ve Sıcaklık", "GPU ve Sıcaklık" widget'ları, NEXUS'a gömülü; eski CPU/RAM → RAM. CPU sıcaklığı Windows'un kendi ölçümüyle (yönetici izni yok, Store uyumlu).
+- Yeni `electron/sensors.cjs`: tek gizli PowerShell (EncodedCommand), 2 sn'de bir JSON. Termal bölge (`Win32_PerfFormattedData_Counters_ThermalZoneInformation`), GPU motor kullanımı (motor başına süreçler toplanır, en yüksek motor), GPU ayrılmış bellek, VRAM toplamı (kayıt defteri `qwMemorySize`), GPU sıcaklığı D3DKMT `KMTQAITYPE_ADAPTERPERFDATA` (62) → olmazsa nvidia-smi. 15 sn sorulmazsa kapanır; ana süreç ölürse kendini kapatır; 5 sn içinde düşerse 60 sn tekrar denemez.
+- `main.cjs`: `get-sensor-stats` IPC, `will-quit`'te `stopSensors`, `get-system-stats` 1 sn önbellek (iki widget ölçüm aralığını bozmasın). `preload.cjs`: `getSensorStats`.
+- Arayüz: `widgets/hwShared.tsx`, `CpuWidget.tsx`, `GpuWidget.tsx`; `SystemWidget.tsx` RAM'e dönüştü; `WidgetPanel.tsx` katalog (`cpu`, `gpu`, `system`=RAM). Küçük: halka + sıcaklık; geniş: + model/çekirdek veya GPU adı/bellek; büyük: + son 80 sn grafiği. Sıcaklık rengi tema → turuncu → kırmızı.
+- `work/harness-features/h.cjs`: cpu/gpu/RAM widget kontrolleri, sıcaklıklar bilgi olarak yazdırılıyor.
+- Doğrulama: widget'lar + AppIcon `tsc --strict` (izole, React 19) geçti; `node --check` geçti. PowerShell betiği ve gerçek donanım okuması bu oturumda çalıştırılamadı (Windows'ta denenmeli).
+
+## 25.11.2026 (5) — Sensörler koffi'ye taşındı, Güç widget'ı (NEX-011)
+- Store/antivirüs riski nedeniyle PowerShell okuyucu kaldırıldı (EncodedCommand + `-ExecutionPolicy Bypass` + çalışma anında Add-Type C#). `electron/sensors.cjs` baştan: `koffi` 3.3.8 ile PDH (`PdhAddEnglishCounterW`), D3DKMT, NVML, ADL doğrudan ana süreçten.
+- Güç: CPU = Energy Meter `_PKG` − (Intel dahili GPU'ya yazıldıysa `_PP1`); GPU = adaptör başına NVML / ADL / PP1; toplam kWh NEXUS'un 2 sn'lik örneklerinden, `userData/energy.json`, açılışta sıfırlanır. `set-power-tracking` IPC; `WidgetPanel` güç widget'ı varken takibi açar.
+- Yeni `widgets/PowerWidget.tsx`; `hwShared.tsx` tipleri (`GpuInfo`, `PowerInfo`, `sumOrNull`); okunamayan değer her widget'ta "-" (önce "Sıcaklık ölçülemiyor" yazıyordu). GPU widget'ı büyükte çoklu GPU listesi.
+- `package.json`: `koffi` bağımlılığı; `electron-builder.json`: `asarUnpack`. Harness: güç widget'ı kontrolü.
+- Doğrulama: Linux'ta sahte pdh/gdi32/nvml ile `sensors.cjs` mantığı (PDH dizi çözümü, Intel UHD + RTX 4060 dizüstü senaryosu, Basic Render hariç tutma, PP1 çift sayım yok, kWh birikimi) doğru; widget'lar `tsc --strict` geçti. Gerçek Windows/DLL çağrıları bu oturumda çalıştırılamadı.
+
+- Kullanıcı kararı (20:45): toplam tüketim NEXUS açılışından beri sayılır ve süre gösterilir ("Toplam süre: 5 dk"). `energy.json` ve açılış zamanı mantığı kaldırıldı; `power.since` → `power.measuredMs`.
+
+## 25.11.2026 (6) — Temizlik ve klasör düzeni
+- Silindi (kullanıcı onayı, kullanıcı çalıştırdı): kökteki 7 tek seferlik .ps1, 8 önizleme PNG'si, `.agyignore`, `AGENTS.md` (proje içi Gemini çoklu-ajan protokolü), `run_ayse_test.ps1`, `test_ayse_teyze_prompt.md`, `NEXUS_Skill.md`; `public/antigravity_*.png`, `public/icons_showcase.html`, `public/icons.svg`, `public/logos/`; `src/assets/{hero.png,react.svg,vite.svg}`; `release/` (eski v1.0.0 kurulum). Ardından `npm run build` (21:15).
+- Yeni düzen: `src/components/cards` (AppCard, AppIcon, ContextMenu), `modals` (AppModal, CategoryModal, SettingsModal), `common` (NexusLogo, Toast, DiscoverBanner); `src/data` (themes, initialData); `src/__tests__` (+ `fixtures/testData.ts`); `tests/e2e/launch`, `tests/e2e/features` (eski `work/harness*`, artık git'te; çıktılar yine `work/`); `scripts/generate_nexus_ico.py`. `src/App.css` (kullanılmıyordu) ve boş `src/assets` silindi.
+- Bağlantı kontrolü: tüm göreli importlar betikle çözülüp yeniden yazıldı (çözülemeyen yok). `SecurityAbuse.test.ts`'deki `c:/Projeler/nexus/...` mutlak yolları proje köküne göreli yapıldı. Kum havuzunda tam kopya üzerinde: `tsc -b` 0 hata, `vitest` 33/33, `vite build` geçti, `oxlint` 0 hata (yalnız önceden var olan uyarılar). e2e betiklerinde kök yolu `ROOT` ile düzeltildi. Belgelerdeki yollar güncellendi.
+
+## 25.11.2026 (7) — Çekirdek belgeler yenilendi
+- `IS_PLANI.md` baştan düzenlendi: özet tablo, açık / kapanan işler ayrıldı, NEX-012 (commit) eklendi, NEX-004 alt adımları numaralandı. NEX-011 bölümüne karışmış NEX-003 satırları ayıklandı.
+- `DURUM.md` sadeleştirildi (mevcut durum, son doğrulama, sıradaki iş).
+- Not: 20:45'teki belge güncellemesi (IS_PLANI / LOG) klasör düzeni sırasında eski bir dosya kopyasından çalışıldığı için kaybolmuştu; bu girişte geri eklendi. Kod dosyaları kontrol edildi, etkilenmedi.
+
+## 25.11.2026 (8) — GPU gücü düzeltmesi (NEX-011)
+- Sorun: Güç widget'ında GPU "-" (kullanıcının sürücü yazılımında değer görünüyor). Widget doğru, sürücüden güç okunamıyordu.
+- `electron/sensors.cjs`: AMD önce BOARD_POWER (73), sonra ASIC_POWER (23); NVML için System32 konumu; markaya göre tek cihaz eşleme yedeği; `sensors-diag.json` tanı kaydı (userData).
+- `src/components/widgets/PowerWidget.tsx`: GPU var ama güç yoksa "Kart güç verisi vermiyor".
+- Kum havuzunda: `node --check`, esbuild sözdizimi, sahte ADL ile sensör seçimi (board / asic / ikisi / yalnız gfx) geçti. tsc ve vitest kullanıcı derlemesinde çalışacak.
+
+## 25.11.2026 (9) — Güç widget'ında toplam sayaç (NEX-011)
+- Kullanıcı kararı: üstteki CPU / GPU kutuları anlık W; "CPU + GPU" satırı elektrik sayacı gibi NEXUS açıldığından beri biriken toplamı (kWh) gösterir. Büyük boyutta "GPU W" grafiği kaldırıldı, yerine "Toplam tüketim (CPU + GPU)" kWh kutusu geldi.
+- Yalnız `src/components/widgets/PowerWidget.tsx` (ölçüm mantığı değişmedi). esbuild sözdizimi geçti; e2e güç kontrolü bu düzenle uyumlu.
+- Ek (22:15, kullanıcı kararı): büyük boyuttaki sol grafik yalnız CPU yerine CPU + GPU anlık toplam W gösteriyor.
+
+## 25.11.2026 (10) — Toplam güç doğrulaması (NEX-011, GEÇİCİ kayıt)
+- Kullanıcı: toplam kWh yanlış gibi. Kod incelemesi: W×dt birikimi ve süre aynı dt'den, mantık doğru. Ancak ilk ekran görüntüsünde 22 W / 9 dk → 0,002 kWh (beklenen ~0,0035) tutarsız; okunamayan ölçümler süreye girip enerjiye girmiyor olabilir.
+- `electron/sensors.cjs`: GEÇİCİ `ENERGY_LOG` — dakikada bir `sensors-diag.json` → `enerjiKaydi` (pencere / ölçüme giren süre, okunamayan ölçüm sayısı, W min/ort/maks, biriken Wh). Doğrulama bitince kaldırılacak. Derleme gerekmez.
+- Ekran kontrolüyle izleme denendi: NEXUS `node_modules` içindeki exe ile çalıştığı için kurulu uygulama olarak görünmüyor, izin istenemedi.
+- Sonuç (22:32, 7 dk canlı kayıt): okunamayan ölçüm 0; ölçülen süre duvar saatiyle aynı (434 sn); her dakikanın Wh artışı ort. W × süre ile %0,5 içinde. Toplam: CPU 6,712 + GPU 5,744 = 12,456 Wh (0,0125 kWh). Birikim hesabı DOĞRU. Sorun gösterim: kWh 3 hane = 1 Wh adım, sayı uzun süre değişmiyor gibi görünüyor.
+- 22:40 (kullanıcı onayı): GEÇİCİ `ENERGY_LOG` kaldırıldı (`sensors.cjs`; tanı dosyasında yalnız kaynak bilgisi kaldı). `PowerWidget.tsx`: 1 kWh altı "12,5 Wh", üstü "1,235 kWh" gösterimi (tüm kWh yerleri).
+
+## 25.11.2026 (11) — Web sitesi ve yasal metinler (NEX-013)
+- Kullanıcı kararları: Store adı "NEXUS: Your Desktop Hub" (tutuldu); 6 dil (EN varsayılan, TR, DE, zh-CN, pt-BR, ja); site yumi-site'ın NEXUS uyarlaması, Nexus deposunda `docs/`; kurulumda sözleşme/KVKK İngilizce onaylatılacak.
+- Yumi Web Sitesi ve Yumi v1.1 klasörlerine yalnız okuma erişimi alındı (değişiklik yok).
+- Yeni: `legal/*.md` (4 metin), `scripts/build_site.py`, `docs/` (EN/TR ana sayfa, `features/` kaydırmalı 13 kart, 4 yasal sayfa, `.nojekyll`, `img/logo.png`). Uygulamanın dış bağlantıları kodda tarandı: yalnız Open-Meteo (hava durumu).
+- Kontrol (kum havuzu, headless Chrome): 6 sayfa ekran görüntüsü, konsol hatası yok, iç bağlantı kırığı yok, file:// ile açılış çalışıyor.
+
+## 25.11.2026 (12) — Site ve yasal metin düzeltmeleri (NEX-013)
+- Kullanıcı: açık kaynak değil, yayından önce kod karartma yapılacak; Store ve Türk hukukuna (KVKK) aykırı bir şey olmasın; carousel kartları dar pencerede üst üste biniyor.
+- `legal/`: açık kaynak maddeleri kaldırıldı; FSEK/tersine mühendislik yasağı; Microsoft Store kurallarına öncelik; KVKK m.9 (7499 sayılı Kanun değişikliği, 01.06.2024) ifadeleri; Store 10.5.1 (ne işlenir, nasıl saklanır ve korunur, kimlerle paylaşılır, güncel tutulur) maddeleri kontrol edildi.
+- `docs/`: GitHub / açık kaynak ifadeleri kaldırıldı; adresler `aedogan.github.io/nexus-site/`. `docs/features/`: çakışmasız yerleşim, opak kartlar, ok düğmeleri katman hatası giderildi. Ölçüm: 8 pencere boyutunda çakışma 0 px; sayfa/bağlantı kontrolü temiz.
+
+## 25.11.2026 (13) — Site yayınlandı (NEX-013)
+- Metinlere ilk açılış kabulü eklendi (Kullanım Koşulları kabul; Gizlilik/KVKK yalnız bilgilendirme, açık rıza istenmez).
+- Public `AEDogan/nexus-site` deposu Chrome'da (kullanıcının oturumu) oluşturuldu, `docs/` içeriği push edildi, Pages `main` / kök açıldı. Canlı kontrol: ana sayfa, TR, 4 yasal sayfa, kartlar, logo → 200.
+- Store alanları: Privacy URL `.../privacy-policy/`, Additional license terms `.../terms-of-use/`.
+- 23:40 (kullanıcı kararı): yalnız Store yöntemi. `legal/*.md`'den ilk açılış/Ayarlar ifadeleri kaldırıldı, "Store sayfasında bağlantı + kurulum/kullanımla kabul" yazıldı; site yeniden yayınlandı. NEX-016 ertelendi.
+
+## 26 Kasım 2026
+- NEX-017 (kullanıcı onayıyla): `store/store_listing_en.md` eklendi (Store listings İngilizce metinleri). Kod değişikliği yok.
+- Ekran görüntüleri üretimi durduruldu: arayüz metinleri Türkçe; dil kararı kullanıcıda.

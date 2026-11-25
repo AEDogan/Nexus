@@ -8,6 +8,10 @@
   },
   "compression": "maximum",
   "asar": true,
+  "asarUnpack": [
+    "node_modules/koffi/**",
+    "node_modules/@koromix/**"
+  ],
   "files": [
     "dist/**/*",
     "electron/**/*",

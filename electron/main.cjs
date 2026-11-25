@@ -1,8 +1,10 @@
 const { app, BrowserWindow, ipcMain, screen, dialog, Tray, Menu, nativeImage, shell, session } = require('electron');
+const os = require('os');
 const path = require('path');
 const fs = require('fs/promises');
 const fsSync = require('fs');
-const { spawn, execFileSync } = require('child_process');
+const { spawn, execFile, execFileSync } = require('child_process');
+const { initSensors, getSensorStats, setPowerTracking, stopSensors } = require('./sensors.cjs');
 
 let mainWindow;
 let tray;
@@ -359,15 +361,21 @@ if (!gotTheLock) {
 
   app.whenReady().then(() => {
     // Security Hardening: Enforce Content-Security-Policy on all loaded content
-    session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
-      callback({
-        responseHeaders: {
-          ...details.responseHeaders,
-          'Content-Security-Policy': ["default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: file: https:; font-src 'self' data:; connect-src 'self' http://localhost:5190 ws://localhost:5190; object-src 'none'; frame-src 'none'; base-uri 'self';"]
-        }
+    // Dev modunda Vite, React yenileme için sayfaya küçük bir satır içi betik gömer; bu başlık onu
+    // engellediği için dev'de pencere boş kalıyordu. Başlık yalnız üretimde eklenir
+    // (üretimde index.html içindeki meta CSP de ayrıca geçerlidir).
+    if (process.env.NODE_ENV !== 'development') {
+      session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
+        callback({
+          responseHeaders: {
+            ...details.responseHeaders,
+            'Content-Security-Policy': ["default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: file: https:; font-src 'self' data:; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com; object-src 'none'; frame-src 'none'; base-uri 'self';"]
+          }
+        });
       });
-    });
+    }
 
+    try { initSensors(); } catch { /* sensörler isteğe bağlı */ }
     createWindow();
     createTray();
     setupWallpaperWatcher();
@@ -385,6 +393,7 @@ app.on('before-quit', () => {
 // Keep the process and tray alive when all windows are closed.
 app.on('window-all-closed', () => {});
 app.on('will-quit', () => {
+  stopSensors();
   if (tray && !tray.isDestroyed()) tray.destroy();
 });
 
@@ -397,9 +406,11 @@ function resolveMovedFilePath(targetPath, appName) {
     const clean = expandEnv(targetPath.trim().replace(/^"|"$/g, ''));
     if (fsSync.existsSync(clean)) return clean;
 
+    // Güvenlik: yalnız birebir aynı dosya adı (uzantı dahil) kabul edilir. Eskiden aynı ada sahip
+    // herhangi bir .exe/.lnk/.url de eşleşiyordu; Masaüstüne inmiş aynı isimli başka bir .exe
+    // kullanıcı fark etmeden çalıştırılabiliyordu.
+    void appName;
     const baseName = path.basename(clean); // e.g. "Discord.lnk"
-    const nameWithoutExt = path.basename(clean, path.extname(clean)); // e.g. "Discord"
-    const ext = path.extname(clean).toLowerCase(); // e.g. ".lnk"
 
     // Search roots: User Desktop, Public Desktop, User Start Menu, ProgramData Start Menu
     const searchRoots = [];
@@ -441,19 +452,8 @@ function resolveMovedFilePath(targetPath, appName) {
         for (const entry of entries) {
           const fullPath = path.join(dir, entry.name);
           if (entry.isFile()) {
-            const entryExt = path.extname(entry.name).toLowerCase();
-            const entryNameNoExt = path.basename(entry.name, entryExt);
-
             // Exact filename match (e.g. moved into a subfolder on Desktop)
             if (entry.name.toLowerCase() === baseName.toLowerCase()) {
-              return fullPath;
-            }
-            // Match without extension if extensions are compatible (.lnk/.url/.exe)
-            if (
-              (entryExt === ext || entryExt === '.lnk' || entryExt === '.url' || entryExt === '.exe') &&
-              (entryNameNoExt.toLowerCase() === nameWithoutExt.toLowerCase() ||
-               (appName && entryNameNoExt.toLowerCase() === appName.toLowerCase()))
-            ) {
               return fullPath;
             }
           } else if (entry.isDirectory() && depth < 3) {
@@ -469,13 +469,171 @@ function resolveMovedFilePath(targetPath, appName) {
   return null;
 }
 
+// Split an argument string, keeping "quoted parts" together.
+function parseArgs(str) {
+  const out = [];
+  const re = /"([^"]*)"|(\S+)/g;
+  let m;
+  while ((m = re.exec(str)) !== null) out.push(m[1] !== undefined ? m[1] : m[2]);
+  return out;
+}
+
+// Quote one token for a cmd.exe command line (used inside an outer /s /c "...").
+function quoteForCmd(token) {
+  const t = String(token).replace(/"/g, '');
+  return /[\s&|<>()^%!,;=]/.test(t) || t === '' ? `"${t}"` : t;
+}
+
+// Start a detached process and resolve only after Windows actually created it (or failed).
+function spawnDetached(command, args, opts) {
+  return new Promise((resolve) => {
+    let child;
+    try {
+      child = spawn(command, args, { ...opts, detached: true, stdio: 'ignore' });
+    } catch (err) {
+      resolve({ ok: false, error: friendlySpawnError(err) });
+      return;
+    }
+    child.once('error', (err) => resolve({ ok: false, error: friendlySpawnError(err) }));
+    child.once('spawn', () => {
+      child.unref();
+      resolve({ ok: true, child });
+    });
+  });
+}
+
+function friendlySpawnError(err) {
+  const code = err && err.code;
+  if (code === 'ENOENT') return 'Program bulunamadı';
+  if (code === 'EACCES' || code === 'EPERM') return 'Erişim reddedildi (yönetici izni gerekebilir)';
+  if (code === 'EINVAL') return 'Bu dosya doğrudan çalıştırılamıyor';
+  return (err && err.message) || 'Bilinmeyen hata';
+}
+
+// --- Süreç takibi: NEXUS'tan başlatılan uygulamaların gerçek durumu ---
+// appId -> { pid, exePath }
+const trackedProcs = new Map();
+
+function notifyAppStatus(id, running) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('app-status-changed', { id, running });
+  }
+}
+
+function trackChild(appId, child, exePath) {
+  if (!appId || !child || !child.pid) return;
+  trackedProcs.set(appId, { pid: child.pid, exePath: exePath || null });
+  child.once('exit', () => {
+    const cur = trackedProcs.get(appId);
+    if (cur && cur.pid === child.pid) {
+      trackedProcs.delete(appId);
+      // Başlatıcı (launcher) türü programlar hemen çıkıp asıl programı açabilir;
+      // gerçek durum yol eşleşmesiyle ayrıca kontrol edilir.
+      refreshStatusSoon(appId);
+    }
+  });
+}
+
+const statusTimers = new Map();
+function refreshStatusSoon(appId) {
+  if (statusTimers.has(appId)) clearTimeout(statusTimers.get(appId));
+  statusTimers.set(appId, setTimeout(async () => {
+    statusTimers.delete(appId);
+    const exe = lastKnownExe.get(appId);
+    const running = exe ? (await getRunningExePaths()).has(exe.toLowerCase()) : false;
+    notifyAppStatus(appId, running);
+  }, 1500));
+}
+
+// appId -> son çözümlenen .exe yolu (kapatma ve durum için)
+const lastKnownExe = new Map();
+
+// .lnk ise hedefini, .exe ise kendisini döndürür
+function resolveExeTarget(p) {
+  try {
+    if (!p || typeof p !== 'string') return null;
+    const clean = expandEnv(p.trim().replace(/^"|"$/g, ''));
+    const ext = path.extname(clean).toLowerCase();
+    if (ext === '.exe') return clean;
+    if (ext === '.lnk' && process.platform === 'win32') {
+      const sc = shell.readShortcutLink(clean);
+      if (sc && sc.target && path.extname(sc.target).toLowerCase() === '.exe') return expandEnv(sc.target);
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+// Çalışan süreçler: küçük harf .exe yolu -> [pid]. Tek asenkron PowerShell çağrısı.
+let runningCache = { at: 0, map: new Map() };
+function getRunningExePaths() {
+  if (Date.now() - runningCache.at < 1000) return Promise.resolve(runningCache.map);
+  return new Promise((resolve) => {
+    if (process.platform !== 'win32') return resolve(new Map());
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+      'Get-Process | Where-Object { $_.Path } | ForEach-Object { "$($_.Id)|$($_.Path)" }'],
+    { encoding: 'utf-8', timeout: 8000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }, (err, stdout) => {
+      const map = new Map();
+      for (const line of (stdout || '').split(/\r?\n/)) {
+        const i = line.indexOf('|');
+        if (i < 1) continue;
+        const pid = parseInt(line.slice(0, i), 10);
+        const p = line.slice(i + 1).trim().toLowerCase();
+        if (!p || !Number.isFinite(pid)) continue;
+        if (!map.has(p)) map.set(p, []);
+        map.get(p).push(pid);
+      }
+      runningCache = { at: Date.now(), map };
+      resolve(map);
+    });
+  });
+}
+
+function pidAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err && err.code === 'EPERM';
+  }
+}
+
+function runTaskkill(args) {
+  return new Promise((resolve) => {
+    execFile('taskkill.exe', args, { windowsHide: true, timeout: 10000 }, (err, stdout, stderr) => {
+      resolve({ ok: !err, out: `${stdout || ''}${stderr || ''}`.trim() });
+    });
+  });
+}
+
+// Yönetici olarak başlat (UAC). Kullanıcı UAC'yi reddederse hata döner.
+function spawnElevated(filePath, argsArray, cwd) {
+  return new Promise((resolve) => {
+    const script = 'param([string]$f,[string]$a,[string]$w) try { $p = @{ FilePath = $f; Verb = "RunAs"; PassThru = $true }; if ($a) { $p.ArgumentList = $a }; if ($w) { $p.WorkingDirectory = $w }; $proc = Start-Process @p; if ($proc) { $proc.Id } } catch { Write-Output ("ERR:" + $_.Exception.Message) }';
+    const argLine = argsArray.map((a) => (/\s/.test(a) ? `"${a.replace(/"/g, '')}"` : a)).join(' ');
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script, filePath, argLine, cwd || ''],
+      { encoding: 'utf-8', windowsHide: true, timeout: 120000 }, (err, stdout) => {
+        const out = (stdout || '').trim();
+        if (out.startsWith('ERR:')) {
+          const msg = /cancel|iptal/i.test(out) ? 'Yönetici izni verilmedi' : out.slice(4).trim();
+          return resolve({ ok: false, error: msg });
+        }
+        const pid = parseInt(out, 10);
+        if (err && !pid) return resolve({ ok: false, error: friendlySpawnError(err) });
+        resolve({ ok: true, pid: Number.isFinite(pid) ? pid : null });
+      });
+  });
+}
+
 // 1. Launch App
 ipcMain.handle('launch-app', async (event, appConfig) => {
   if (!isTrustedSender(event)) return { success: false, error: 'Unauthorized IPC sender' };
   try {
-    let { path: appPath, arguments: args, workingDirectory, type, name: appName } = appConfig || {};
-    if (!appPath || typeof appPath !== 'string') return { success: false, error: 'Path not specified' };
+    let { path: appPath, arguments: args, workingDirectory, type, name: appName, id: appId, runAsAdmin } = appConfig || {};
+    if (!appPath || typeof appPath !== 'string') return { success: false, error: 'Dosya yolu belirtilmemiş' };
     if (appPath.includes('\0')) return { success: false, error: 'Invalid path: null byte detected' };
+    if (typeof appId !== 'string') appId = null;
 
     // Security Hardening: Reject dangerous protocol schemes and script execution tricks
     if (/^(javascript|vbscript|data|ms-msdt|search-ms):/i.test(appPath.trim())) {
@@ -492,11 +650,17 @@ ipcMain.handle('launch-app', async (event, appConfig) => {
       }
     }
 
+    // Absolute path that still does not exist: report it instead of pretending it started.
+    const looksLikeFile = path.isAbsolute(appPath) || /[\\/]/.test(appPath);
+    if (looksLikeFile && !fsSync.existsSync(appPath)) {
+      return { success: false, error: `Dosya bulunamadı: ${appPath}` };
+    }
+
     let argsArray = [];
     if (Array.isArray(args)) {
       argsArray = args.filter((a) => typeof a === 'string' && !a.includes('\0'));
     } else if (args && typeof args === 'string' && !args.includes('\0')) {
-      argsArray = args.split(' ').filter(Boolean);
+      argsArray = parseArgs(args);
     }
 
     // Safely resolve working directory
@@ -517,48 +681,194 @@ ipcMain.handle('launch-app', async (event, appConfig) => {
       } catch (_) {}
     }
 
-    let child;
-    if (type === 'cmd' || type === 'bat') {
-      child = spawn('cmd.exe', ['/c', appPath, ...argsArray], {
+    const ext = path.extname(appPath).toLowerCase();
+    const isDir = fsSync.existsSync(appPath) && fsSync.statSync(appPath).isDirectory();
+
+    // .lnk: hedef bir .exe ise doğrudan başlat (süreç takibi, kapatma ve yönetici modu için).
+    let exeTarget = null;
+    let lnkArgs = [];
+    let lnkCwd = null;
+    if (ext === '.lnk' && process.platform === 'win32') {
+      try {
+        const sc = shell.readShortcutLink(appPath);
+        const tgt = sc && sc.target ? expandEnv(sc.target) : '';
+        if (tgt && path.extname(tgt).toLowerCase() === '.exe' && fsSync.existsSync(tgt)) {
+          exeTarget = tgt;
+          lnkArgs = sc.args ? parseArgs(expandEnv(sc.args)) : [];
+          if (sc.cwd && fsSync.existsSync(expandEnv(sc.cwd))) lnkCwd = expandEnv(sc.cwd);
+        }
+      } catch {
+        // okunamayan kısayol: Windows'a bırak
+      }
+    } else if (ext === '.exe') {
+      exeTarget = appPath;
+    }
+    if (appId && exeTarget) lastKnownExe.set(appId, exeTarget);
+
+    let result;
+    if (runAsAdmin && process.platform === 'win32' && !isDir && ext !== '.url') {
+      // Yönetici modu: .bat/.cmd/.ps1 ilgili yorumlayıcıyla, diğerleri doğrudan
+      let file = exeTarget || appPath;
+      let a = exeTarget && ext === '.lnk' ? [...lnkArgs, ...argsArray] : argsArray;
+      if (type === 'cmd' || type === 'bat' || ext === '.bat' || ext === '.cmd') {
+        a = ['/d', '/c', appPath, ...argsArray];
+        file = 'cmd.exe';
+      } else if (type === 'ps1' || ext === '.ps1') {
+        a = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', appPath, ...argsArray];
+        file = 'powershell.exe';
+      }
+      result = await spawnElevated(file, a, lnkCwd || cwd);
+      if (result.ok && appId && result.pid) {
+        trackedProcs.set(appId, { pid: result.pid, exePath: exeTarget });
+      }
+    } else if (type === 'cmd' || type === 'bat' || ext === '.bat' || ext === '.cmd') {
+      if (appPath.includes('"')) return { success: false, error: 'Geçersiz yol: tırnak işareti içeriyor' };
+      // cmd.exe: tüm komut satırı tek tırnak çifti içinde verilir (/s), böylece "R&D.bat" gibi
+      // & ( ) ^ içeren yollar komut ayırıcı olarak yorumlanmaz.
+      const line = [quoteForCmd(appPath), ...argsArray.map(quoteForCmd)].join(' ');
+      result = await spawnDetached('cmd.exe', ['/d', '/s', '/c', `"${line}"`], {
         cwd,
-        detached: true,
-        stdio: 'ignore'
+        windowsVerbatimArguments: true
       });
-    } else if (type === 'ps1') {
-      child = spawn('powershell.exe', ['-ExecutionPolicy', 'Bypass', '-File', appPath, ...argsArray], {
-        cwd,
-        detached: true,
-        stdio: 'ignore'
-      });
-    } else if (
-      path.extname(appPath).toLowerCase() === '.lnk' ||
-      path.extname(appPath).toLowerCase() === '.url' ||
-      (fsSync.existsSync(appPath) && fsSync.statSync(appPath).isDirectory())
-    ) {
+      if (result.ok) trackChild(appId, result.child, null);
+    } else if (type === 'ps1' || ext === '.ps1') {
+      result = await spawnDetached('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', appPath, ...argsArray], { cwd });
+      if (result.ok) trackChild(appId, result.child, null);
+    } else if (exeTarget) {
+      const finalArgs = ext === '.lnk' ? [...lnkArgs, ...argsArray] : argsArray;
+      result = await spawnDetached(exeTarget, finalArgs, { cwd: lnkCwd || (ext === '.lnk' ? path.dirname(exeTarget) : cwd) });
+      if (result.ok) trackChild(appId, result.child, exeTarget);
+    } else if (ext === '.lnk' || ext === '.url' || isDir) {
       const errMsg = await shell.openPath(appPath);
       if (errMsg) {
         throw new Error(errMsg);
       }
-      return { success: true, updatedPath };
+      return { success: true, updatedPath, tracked: false };
     } else {
-      child = spawn(appPath, argsArray, {
-        cwd,
-        detached: true,
-        stdio: 'ignore'
-      });
+      result = await spawnDetached(appPath, argsArray, { cwd });
+      if (result.ok) trackChild(appId, result.child, null);
     }
 
-    child.on('error', (err) => {
-      console.error(`Process spawn error for ${appPath}:`, err.message);
-    });
-
-    child.unref();
-    return { success: true, updatedPath };
+    if (!result.ok) {
+      console.error(`Process spawn error for ${appPath}:`, result.error);
+      return { success: false, error: result.error };
+    }
+    return { success: true, updatedPath, tracked: Boolean(appId && (trackedProcs.has(appId) || exeTarget)) };
   } catch (error) {
     console.error("Failed to launch app", error);
     return { success: false, error: error.message };
   }
 });
+
+// 1b. Stop App — önce NEXUS'un başlattığı süreç ağacı, yoksa aynı .exe yolundaki süreçler
+ipcMain.handle('stop-app', async (event, cfg) => {
+  if (!isTrustedSender(event)) return { success: false, error: 'Unauthorized IPC sender' };
+  if (process.platform !== 'win32') return { success: false, error: 'Yalnız Windows' };
+  const { id, path: appPath, force } = cfg || {};
+  const forceFlag = force ? ['/F'] : [];
+  let stopped = 0;
+  let denied = false;
+
+  const tracked = id ? trackedProcs.get(id) : null;
+  if (tracked && pidAlive(tracked.pid)) {
+    const r = await runTaskkill(['/PID', String(tracked.pid), '/T', ...forceFlag]);
+    if (r.ok) stopped++;
+    else if (/denied|reddedildi|erişim/i.test(r.out)) denied = true;
+  }
+
+  const exe = (id && lastKnownExe.get(id)) || resolveExeTarget(appPath);
+  if (exe) {
+    runningCache.at = 0;
+    const running = await getRunningExePaths();
+    // Yalnız tam yolu eşleşen süreçler (aynı adlı başka programlara dokunulmaz)
+    for (const pid of running.get(exe.toLowerCase()) || []) {
+      const r = await runTaskkill(['/PID', String(pid), '/T', ...forceFlag]);
+      if (r.ok) stopped++;
+      else if (/denied|reddedildi|erişim/i.test(r.out)) denied = true;
+    }
+  }
+
+  if (id) trackedProcs.delete(id);
+  if (stopped > 0) {
+    if (id) refreshStatusSoon(id);
+    return { success: true };
+  }
+  if (denied) return { success: false, error: 'Erişim reddedildi (program yönetici olarak çalışıyor olabilir)' };
+  return { success: false, error: force ? 'Çalışan süreç bulunamadı' : 'Çalışan süreç bulunamadı veya kapatma isteğine yanıt vermedi (Zorla Kapatma modunu deneyin)' };
+});
+
+// 1c. Gerçek çalışma durumu: [{id, path}] -> { [id]: boolean }
+ipcMain.handle('get-running-states', async (event, list) => {
+  if (!isTrustedSender(event) || !Array.isArray(list)) return {};
+  const running = await getRunningExePaths();
+  const out = {};
+  for (const item of list.slice(0, 1000)) {
+    if (!item || typeof item.id !== 'string') continue;
+    const tracked = trackedProcs.get(item.id);
+    if (tracked && pidAlive(tracked.pid)) { out[item.id] = true; continue; }
+    const exe = lastKnownExe.get(item.id) || resolveExeTarget(item.path);
+    if (exe) lastKnownExe.set(item.id, exe);
+    out[item.id] = Boolean(exe && running.has(exe.toLowerCase()));
+  }
+  return out;
+});
+
+// 1d. Dosya konumunu Explorer'da aç
+ipcMain.handle('open-location', async (event, targetPath) => {
+  if (!isTrustedSender(event) || typeof targetPath !== 'string' || !targetPath.trim()) {
+    return { success: false, error: 'Yol yok' };
+  }
+  const clean = expandEnv(targetPath.trim().replace(/^"|"$/g, ''));
+  if (clean.includes('\0') || !fsSync.existsSync(clean)) return { success: false, error: 'Dosya bulunamadı' };
+  if (fsSync.statSync(clean).isDirectory()) {
+    const err = await shell.openPath(clean);
+    return err ? { success: false, error: err } : { success: true };
+  }
+  shell.showItemInFolder(clean);
+  return { success: true };
+});
+
+// 1e. Sistem kaynakları (CPU / RAM)
+let lastCpu = null;
+function cpuSnapshot() {
+  let idle = 0, total = 0;
+  for (const c of os.cpus()) {
+    for (const v of Object.values(c.times)) total += v;
+    idle += c.times.idle;
+  }
+  return { idle, total };
+}
+let lastStats = null;
+let lastStatsAt = 0;
+ipcMain.handle('get-system-stats', (event) => {
+  if (!isTrustedSender(event)) return null;
+  // CPU ve RAM widget'ları aynı anda sorabilir: ölçüm aralığı kısalmasın diye 1 sn önbellek.
+  if (lastStats && Date.now() - lastStatsAt < 1000) return lastStats;
+  const snap = cpuSnapshot();
+  let cpu = 0;
+  if (lastCpu) {
+    const dt = snap.total - lastCpu.total;
+    const di = snap.idle - lastCpu.idle;
+    cpu = dt > 0 ? Math.max(0, Math.min(100, Math.round((1 - di / dt) * 100))) : 0;
+  }
+  lastCpu = snap;
+  const total = os.totalmem();
+  const free = os.freemem();
+  lastStats = {
+    cpu,
+    cpuCount: os.cpus().length,
+    cpuModel: (os.cpus()[0] && os.cpus()[0].model || '').trim(),
+    memUsed: total - free,
+    memTotal: total,
+    uptime: os.uptime()
+  };
+  lastStatsAt = Date.now();
+  return lastStats;
+});
+
+// CPU sıcaklığı, GPU ve güç (ayrıntı: electron/sensors.cjs)
+ipcMain.handle('get-sensor-stats', (event) => (isTrustedSender(event) ? getSensorStats() : null));
+ipcMain.handle('set-power-tracking', (event, on) => (isTrustedSender(event) ? setPowerTracking(on === true) : null));
 
 // Windows folder fallback icon SVG data URL
 const FOLDER_ICON_DATA_URL = 'data:image/svg+xml;utf8,' + encodeURIComponent(
@@ -601,36 +911,28 @@ function parseUrlFile(urlPath) {
   }
 }
 
+// Asenkron: eskiden execFileSync kullanılıyordu ve her ikon için ana süreci (tüm arayüzü) 3,5 sn'ye
+// kadar kilitleyebiliyordu.
 function extractIconViaPowerShell(filePath) {
-  try {
-    if (process.platform !== 'win32') return null;
-    if (!filePath || typeof filePath !== 'string' || filePath.includes('\0')) return null;
+  return new Promise((resolve) => {
+    if (process.platform !== 'win32') return resolve(null);
+    if (!filePath || typeof filePath !== 'string' || filePath.includes('\0')) return resolve(null);
     // Security check: Only attempt icon extraction if the target file actually exists on disk
-    if (!fsSync.existsSync(filePath)) return null;
+    if (!fsSync.existsSync(filePath)) return resolve(null);
 
-    // Security Hardening: Use parameterized execFileSync without cmd.exe shell wrapper.
+    // Security Hardening: parameterized execFile without cmd.exe shell wrapper.
     // File path is passed directly as a parameter and treated as a literal path.
     const script = 'param([string]$target) Add-Type -AssemblyName System.Drawing; try { if (Test-Path -LiteralPath $target -PathType Leaf) { $ico = [System.Drawing.Icon]::ExtractAssociatedIcon($target); if ($ico) { $ms = New-Object System.IO.MemoryStream; $ico.ToBitmap().Save($ms, [System.Drawing.Imaging.ImageFormat]::Png); [Convert]::ToBase64String($ms.ToArray()) } } } catch {}';
-    const b64 = execFileSync('powershell.exe', [
-      '-NoProfile',
-      '-NonInteractive',
-      '-Command',
-      script,
-      filePath
-    ], {
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script, filePath], {
       encoding: 'utf-8',
       timeout: 3500,
-      stdio: ['ignore', 'pipe', 'ignore'],
       windowsHide: true
-    }).trim();
-
-    if (b64 && b64.length > 100) {
-      return `data:image/png;base64,${b64}`;
-    }
-  } catch {
-    // ignore
-  }
-  return null;
+    }, (err, stdout) => {
+      const b64 = (stdout || '').trim();
+      if (!err && b64.length > 100) return resolve(`data:image/png;base64,${b64}`);
+      resolve(null);
+    });
+  });
 }
 
 function isDummyShortcutIcon(dataUrl) {
@@ -693,7 +995,7 @@ async function getFileIcon(targetPath) {
         const fromIcon = await iconFromSource(iconFile);
         if (fromIcon) return fromIcon;
       }
-      const psIcon = extractIconViaPowerShell(cleanPath);
+      const psIcon = await extractIconViaPowerShell(cleanPath);
       if (psIcon && !isDummyShortcutIcon(psIcon)) return psIcon;
     }
 
@@ -716,7 +1018,7 @@ async function getFileIcon(targetPath) {
       }
 
       // Fallback for .lnk via PowerShell WScript / System.Drawing
-      const psIcon = extractIconViaPowerShell(cleanPath);
+      const psIcon = await extractIconViaPowerShell(cleanPath);
       if (psIcon && !isDummyShortcutIcon(psIcon)) return psIcon;
     }
 
@@ -744,7 +1046,7 @@ async function getFileIcon(targetPath) {
     } catch {}
 
     // 5. Final fallback
-    const fallbackPs = extractIconViaPowerShell(cleanPath);
+    const fallbackPs = await extractIconViaPowerShell(cleanPath);
     if (fallbackPs && !isDummyShortcutIcon(fallbackPs)) return fallbackPs;
 
     return null;
@@ -784,7 +1086,7 @@ ipcMain.handle('get-file-info', async (event, filePath) => {
 });
 
 // Scan desktop and Start Menu shortcuts, including nested program folders.
-ipcMain.handle('scan-shortcuts', async (event) => {
+ipcMain.handle('scan-shortcuts', async (event, opts) => {
   if (!isTrustedSender(event)) return [];
   if (process.platform !== 'win32') return [];
 
@@ -801,9 +1103,11 @@ ipcMain.handle('scan-shortcuts', async (event) => {
   const seen = new Set();
   const seenDirs = new Set();
   const MAX_DEPTH = 3;
+  const LIMIT = Math.max(1, Math.min(500, Number(opts && opts.limit) || 30));
+  const withIcons = !(opts && opts.icons === false);
   const queue = roots.map((r) => ({ dir: r, depth: 0 }));
 
-  while (queue.length && shortcuts.length < 30) {
+  while (queue.length && shortcuts.length < LIMIT) {
     const { dir: directory, depth } = queue.shift();
     if (!directory || seenDirs.has(directory.toLowerCase())) continue;
     seenDirs.add(directory.toLowerCase());
@@ -819,7 +1123,7 @@ ipcMain.handle('scan-shortcuts', async (event) => {
 
     entries.sort((a, b) => a.name.localeCompare(b.name));
     for (const entry of entries) {
-      if (shortcuts.length >= 30) break;
+      if (shortcuts.length >= LIMIT) break;
       const entryPath = path.join(directory, entry.name);
       if (entry.isDirectory()) {
         if (depth < MAX_DEPTH) {
@@ -832,7 +1136,7 @@ ipcMain.handle('scan-shortcuts', async (event) => {
         shortcuts.push({
           name: path.basename(entry.name, path.extname(entry.name)),
           path: entryPath,
-          iconDataUrl: await getFileIcon(entryPath)
+          iconDataUrl: withIcons ? await getFileIcon(entryPath) : null
         });
       }
     }

@@ -17,6 +17,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "koffi": "^3.3.8",
     "lucide-react": "^1.49.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"
