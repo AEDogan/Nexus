@@ -156,3 +156,9 @@ Geçici test/deneme dosyaları `work/` altında (git'e girmez).
 - `store/screenshots/05_themes.png` yeni Ayarlar ekranıyla yenilendi (eskisi `work/yedek/20261126-1405-ekran/`).
 - Paket 164 MB; tarayıcı aracı en fazla 3,8 MB yükleyebildiği için kullanıcı sürükleyip bırakıyor (ilk deneme kesildi, ikinci başladı).
 - README: 6 dil ve `npm run pack` eklendi.
+
+## 26.11.2026 (4) — Commit + push, Partner Center tamamlandı, Store'a gönderildi
+- Kullanıcı onayıyla commit `62c7cf1` + push (private `AEDogan/Nexus`, `main`).
+- Partner Center: runFullTrust gerekçesi (ilk metin 1558 karakterdi, sınır 500 → 481 karakterlik kısa metin); 6 dilde Store listing + ekran görüntüleri; tüm bölümler Complete. Kullanıcı "Submit for certification"a bastı (~14:55).
+- Not: tarayıcı aracının dosya yüklemesi çoklu seçimde yalnız ilk dosyayı alıyor; görüntüler tek tek yüklendi. Japonca sayfa yükleme sırasında kaydedildi (4 görüntü).
+- Metinler `store/store_listing_en.md` (runFullTrust gerekçesi dahil) ve yeni `store/store_listing_other_languages.md` içinde.

@@ -1,26 +1,27 @@
 # NEXUS — DURUM
 
-**Son Güncelleme:** 26 Kasım 2026, 14:10
+**Son Güncelleme:** 26 Kasım 2026, 15:00
 **Klasör:** `C:\Projeler\nexus` (bu projede yalnız bu klasörde çalışılır; geçici dosyalar `work/`)
 **Düzen:** `electron/`, `src/components/{cards,modals,common,widgets}`, `src/data/`, `src/__tests__/`, `tests/e2e/`, `scripts/`. Ayrıntı: `CODEBASE_MAP.md`.
 **Sürüm:** v1.1.0 (React 19 + TypeScript + Vite + Electron 44.5.1, `koffi` 3.3.8)
 
-## Mevcut Durum (26 Kasım 2026, 13:45)
-- **Çalıştırıcı:** `work\runner\CALISTIRICI.cmd` açıkken Claude bilgisayarda derleme/test/paketleme yapar (`inbox` → `outbox`). İş bitince pencere kapatılabilir.
-- Günlük NEXUS: `OneDrive\Masaüstü\kısayollar\AI tech\NEXUS.lnk` → `node_modules\electron\dist\NEXUS.exe "C:\Projeler\nexus"` (kısayol doğru; kod değişince `npm run build` + yeniden aç). Yedek: `work\NEXUS.exe.yedek`.
-- 6 dil tamam (EN, TR, DE, zh-CN, pt-BR, ja). Tema okunabilirliği düzeltildi; Ayarlar sadeleşti (tema listesi açılır-kapanır, bilgi bildirimleri yok, "Zorla kapatma" yok). Kullanıcı kontrolü bekliyor.
-- Paketleme: `node scripts/pack.cjs` → `release\NEXUS-Setup-1.1.0.exe` (NSIS, İngilizce sözleşme sayfası) + `release\NEXUS-1.1.0-store.appx` (MSIX). Paket kopyası karartılır, kaynak açık kalır. Store kimliği `build\store-identity.json` Partner Center'dan doğrulandı (`DoganSoftware.NexusYourDesktopHub`, "Nexus: Your Desktop Hub", Store ID 9P322GQP0JXC).
-- Commit edilmedi: 26.11 00:41 commit'inden sonraki tüm değişiklikler (dil, tema, paketleme). Kullanıcı onayından sonra commit + push.
-- Bekleyen kullanıcı kontrolleri: GPU gücü, ikonlar, CPU / GPU / Güç / RAM widget'ları (NEX-003, NEX-010, NEX-011).
-- Web sitesi ve yasal metinler yayında: https://aedogan.github.io/nexus-site/ . Store listing metni ve 6 ekran görüntüsü hazır (`store/`), Partner Center'a girilmedi (NEX-017).
+## Mevcut Durum (26 Kasım 2026, 15:00)
+- **Microsoft Store'a gönderildi (26.11 ~14:55, sertifikasyonda):** "Nexus: Your Desktop Hub", Store ID 9P322GQP0JXC, paket `NEXUS-1.1.0-store.appx` (1.1.0.0, kod karartmalı). Partner Center'daki tüm bölümler Complete; 6 dilde mağaza sayfası; runFullTrust gerekçesi girildi. Yayın ayarı: sertifikasyondan geçince otomatik yayın.
+- Kod GitHub'da (private `AEDogan/Nexus`, commit 62c7cf1). Bu belgelerdeki son güncelleme ayrıca commit edilmeli.
+- **Çalıştırıcı:** `work\runner\CALISTIRICI.cmd` açıkken Claude bilgisayarda derleme/test/paketleme yapar.
+- Günlük NEXUS: `OneDrive\Masaüstü\kısayollar\AI tech\NEXUS.lnk` → `node_modules\electron\dist\NEXUS.exe "C:\Projeler\nexus"`. Kod değişince `npm run build` + yeniden aç.
+- Paketleme: `node scripts/pack.cjs` (NSIS + MSIX, yalnız paket kopyası karartılır). Store kimliği `build\store-identity.json` (doğrulandı).
+- Store metinleri: `store/store_listing_en.md` (+ runFullTrust gerekçesi), `store/store_listing_other_languages.md`.
 
 ## Son Doğrulama (26 Kasım 2026)
-- Windows (çalıştırıcı): `npm run build` geçti, vitest 46/46, oxlint 0 hata. NSIS paketi üretildi; karartılmış `release\win-unpacked\NEXUS.exe` ayrı userData ile açıldı, çökme yok.
-- Kum havuzu: karartılmış arayüz headless Chrome'da 6 dilde konsol hatasız çizildi.
+- Windows: `npm run build`, vitest 46/46, oxlint 0 hata. Karartılmış `win-unpacked` açıldı. MSIX Partner Center paket doğrulamasından geçti (Validated).
+- Kullanıcı arayüzü onayladı.
 
-## Sıradaki Tek İş
-1. Kullanıcı açık NEXUS'ta kontrol etsin: temalar (özellikle Carbon Matrix, Neo-Mint), Ayarlar, dil seçimi; `release\NEXUS-Setup-1.1.0.exe` kurulumunu deneyebilir.
-2. Kullanıcı MSIX'i Partner Center Packages sayfasına yüklüyor (164 MB, Claude yükleyemez; 14:09 başladı); sonra Claude listing + gönderim seçeneklerini doldurur (NEX-004, NEX-017). Commit + push kullanıcının açık onayını bekliyor.
-3. Sonra: NEX-008 (Electron güncellemesi), bekleyen widget kontrolleri.
+## Açık kalanlar (engelleyici değil)
+1. Sertifikasyon sonucu: Microsoft bir sorun bildirirse düzeltilip yeni sürümle (1.1.1.0) yeniden gönderilir.
+2. Japonca mağaza sayfasında 4 ekran görüntüsü var (diğerlerinde 6); istenirse 05–06 eklenir.
+3. NEX-008: Electron güncellemesi (44.5.1 için yüksek seviyeli güvenlik uyarısı) — sonraki sürümde.
+4. Kullanıcı kontrolü bekleyen widget'lar: GPU gücü, ikonlar, CPU / GPU / Güç / RAM (NEX-003, NEX-010, NEX-011).
+5. NEX-016 (ilk açılış onay ekranı) kullanıcı kararıyla ertelendi.
 
 Açık işlerin tamamı ve ayrıntısı: `IS_PLANI.md`.

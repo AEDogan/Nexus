@@ -6,7 +6,7 @@ Ekran görüntüleri: `store/screenshots/` (1920×1080, demo verisi; kişisel bi
 Metinler yalnız uygulamada gerçekten olan özellikleri anlatır. Uygulama değişirse burası da güncellenir.
 
 ## Product name
-NEXUS: Your Desktop Hub
+Nexus: Your Desktop Hub (Partner Center'da ayrılan ad; Store ID 9P322GQP0JXC)
 
 ## Description (zorunlu, en fazla 10.000 karakter)
 ```
@@ -61,4 +61,10 @@ Dosya adları ve açıklamaları: `store/screenshots/README.md`.
 - Website: https://aedogan.github.io/nexus-site/
 
 ## Diller
-Şimdilik yalnız English. Diğer diller NEX-014 (uygulamada 6 dil) bitince eklenir; mağaza sayfasında uygulamada olmayan dil gösterilmez.
+6 dil Partner Center'da dolduruldu (26.11.2026). Diğer dillerin metinleri: `store_listing_other_languages.md`.
+İngilizce açıklamaya 6 dil cümlesi, özelliklere "Available in English, Turkish, German, Chinese, Portuguese and Japanese" eklendi.
+
+## runFullTrust gerekçesi (Submission options, en fazla 500 karakter)
+```
+NEXUS is an Electron full-trust desktop launcher. runFullTrust is needed to launch the programs, shortcuts, files and scripts the user adds (optionally as admin via UAC), show if they are running and close them on request, read their icons, read CPU/GPU usage, temperature and power locally via Windows counters and the installed GPU driver library, and run from the system tray. No data is collected or shared; the only network use is the weather widget (city name to Open-Meteo).
+```

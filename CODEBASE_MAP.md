@@ -59,7 +59,8 @@ nexus/
 - İç bağlantılar açıkça `.../index.html` (dosyayı çift tıklayınca da çalışsın)
 
 ## Microsoft Store mağaza sayfası (`store/`)
-- `store/store_listing_en.md` — Partner Center Store listings (English): Description, Short description, App features, Search terms, adresler
+- `store/store_listing_en.md` — Partner Center Store listings (English): Description, Short description, App features, Search terms, adresler, runFullTrust gerekçesi
+- `store/store_listing_other_languages.md` — tr, de, zh-CN, pt-BR, ja mağaza metinleri (26.11 Partner Center'a girildi)
 - `store/screenshots/` — 6 mağaza ekran görüntüsü (PNG 1920×1080, İngilizce, demo verisi; `05_themes` 26.11 yeni Ayarlar ekranıyla) + `README.md` (sıra ve altyazılar)
 
 ## Testler

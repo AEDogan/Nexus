@@ -1,6 +1,6 @@
 # NEXUS — Kalıcı İş Planı
 
-Güncelleme: 26 Kasım 2026 (13:45). Bu dosya NEXUS işlerinin tekil kaydıdır. DURUM.md kısa özet ve buraya yönlendirme sağlar; CODEBASE_MAP.md dosya haritasıdır.
+Güncelleme: 26 Kasım 2026 (15:00). Bu dosya NEXUS işlerinin tekil kaydıdır. DURUM.md kısa özet ve buraya yönlendirme sağlar; CODEBASE_MAP.md dosya haritasıdır.
 
 ## Durum kuralları
 - `todo`: Henüz başlanmadı; uygulama ve kabul ölçütleri açık.
@@ -18,14 +18,14 @@ Güncelleme: 26 Kasım 2026 (13:45). Bu dosya NEXUS işlerinin tekil kaydıdır.
 | NEX-011 | Güç tüketimi widget'ı | waiting | GPU gücü düzeltmesi sonrası kullanıcı kontrolü |
 | NEX-012 | Git commit (20 Ekim'den beri birikenler) | tamam | Kullanıcı commit etti (26.11 00:41) |
 | NEX-008 | Electron güncellemesi + bağımlılık açıkları | todo | NEXUS.exe yedeği, sonra güncelleme |
-| NEX-004 | Microsoft Store (MSIX) yayını | doing | MSIX üretimi (`scripts/pack.cjs`); kimlik doğrulama + Partner Center yükleme |
+| NEX-004 | Microsoft Store (MSIX) yayını | waiting | Gönderildi (26.11 ~14:55); sertifikasyon sonucu bekleniyor |
 | NEX-013 | Web sitesi + yasal metinler (GitHub Pages) | tamam | Yayında: aedogan.github.io/nexus-site/ |
-| NEX-014 | 6 dil desteği (EN varsayılan) | waiting | 6 dil projede ve derlendi; kullanıcı kontrolü |
+| NEX-014 | 6 dil desteği (EN varsayılan) | tamam | Kullanıcı onayladı (26.11) |
 | NEX-015 | NSIS kurulum: EN varsayılan + sözleşme onay sayfası | waiting | Paket üretildi; kullanıcı kurulumu denesin |
 | NEX-016 | İlk açılış onay ekranı | ertelendi | Kullanıcı kararı: şimdilik yalnız Store yöntemi |
-| NEX-017 | Store mağaza sayfası: metin + ekran görüntüleri | waiting | Kullanıcı Partner Center'a girsin (metin + 6 görüntü hazır) |
-| NEX-018 | Tema okunabilirliği + Ayarlar sadeleştirme | waiting | Kullanıcı kontrolü |
-| NEX-019 | Kod karartma (yalnız paket kopyası) | waiting | Paket kullanıcı onayında |
+| NEX-017 | Store mağaza sayfası: metin + ekran görüntüleri | tamam | 6 dil Partner Center'da (ja'da 4 görüntü) |
+| NEX-018 | Tema okunabilirliği + Ayarlar sadeleştirme | tamam | Kullanıcı onayladı (26.11) |
+| NEX-019 | Kod karartma (yalnız paket kopyası) | tamam | Store paketi karartmalı gönderildi |
 
 ---
 
@@ -140,7 +140,8 @@ Güncelleme: 26 Kasım 2026 (13:45). Bu dosya NEXUS işlerinin tekil kaydıdır.
 - **Kapanan engeller:** kişisel yollar (demo verisi `src/__tests__/fixtures/testData.ts`, pakete girmez); marka logoları ve tüm Antigravity dosyaları silindi; sensörlerdeki PowerShell kaldırıldı.
 - **26.11.2026 yapılanlar:** 1) `buildResources` → `build/` (public pakete bir kez girer). 2) `electronFuses` (runAsNode, NODE_OPTIONS, inspect kapalı; asar bütünlük + yalnız asar). 3) Başlangıçta çalıştırma: MSIX'te StartupTask `NexusStartup` (varsayılan kapalı, `build/appx-extensions.xml`); `process.windowsStore` iken düğme `ms-settings:startupapps` açar, durum `HKCU\...\AppModel\SystemAppData\<PFN>\NexusStartup\State`'ten okunur (main.cjs `getStoreStartupState`). 4) PowerShell kullanımları gözden geçirildi: çalışan süreç listesi ve ikon çıkarma `execFile` parametreli, tam güvenli (runFullTrust) masaüstü uygulamasında izinli; değiştirilmedi. 5) koffi pakete `work/pack/app/node_modules` ile girer, `asarUnpack`. 7) appx yapılandırması: `electron-builder.json` + `build/store-identity.json` (Publisher CN ve görünen ad Yumi kimliğinden — aynı geliştirici hesabı; identityName Partner Center'dan doğrulandı (26.11 14:02): `DoganSoftware.NexusYourDesktopHub`, görünen ad `Nexus: Your Desktop Hub`, Store ID 9P322GQP0JXC; paket bu kimlikle yeniden üretildi). Açıklamadaki `&` manifesti bozuyordu → package.json açıklaması değişti.
 - **Partner Center durumu (26.11 14:00):** Fiyat, Özellikler, Yaş derecelendirmesi tamam; Paket, Store listings, Gönderim seçenekleri eksik. Paket 164 MB (tarayıcı aracının yükleme sınırı 3,8 MB) → kullanıcı sürükleyip bırakacak.
-- **Sıradaki Tek Adım:** Kullanıcı `release\NEXUS-1.1.0-store.appx` dosyasını Packages sayfasına yüklesin; sonra Claude cihaz ailesi, listing ve runFullTrust gerekçesini doldurur, göndermeden önce kullanıcıya sorar.
+- **26.11 14:20–14:55:** Kullanıcı paketi yükledi (Validated, Windows 10/11 Desktop). Claude: Submission options → runFullTrust gerekçesi (500 karakter sınırı; metin `store/store_listing_en.md`); 6 dilde Store listing (açıklama, kısa açıklama, 11 özellik, 7 anahtar kelime, telif, geliştirici, ek lisans bağlantısı; TR için Türkçe koşullar) ve ekran görüntüleri (tarayıcı aracı tek seferde yalnız ilk dosyayı alıyor → tek tek yüklendi; ja'da 4). Tüm bölümler Complete. Kullanıcı "Submit for certification"a bastı (~14:55).
+- **Sıradaki Tek Adım:** Sertifikasyon sonucunu beklemek; sorun bildirilirse düzeltip 1.1.1.0 olarak yeniden göndermek (sürüm `package.json` → appx 4. hane 0).
 
 ### NEX-018 — Tema okunabilirliği + Ayarlar sadeleştirme
 - **Durum:** waiting — uygulandı, Windows'ta derlendi, NEXUS yeniden açıldı; kullanıcı kontrolü.
