@@ -1,32 +1,26 @@
 # NEXUS — DURUM
 
-**Son Güncelleme:** 26 Kasım 2026, 00:20
+**Son Güncelleme:** 26 Kasım 2026, 14:10
 **Klasör:** `C:\Projeler\nexus` (bu projede yalnız bu klasörde çalışılır; geçici dosyalar `work/`)
 **Düzen:** `electron/`, `src/components/{cards,modals,common,widgets}`, `src/data/`, `src/__tests__/`, `tests/e2e/`, `scripts/`. Ayrıntı: `CODEBASE_MAP.md`.
 **Sürüm:** v1.1.0 (React 19 + TypeScript + Vite + Electron 44.5.1, `koffi` 3.3.8)
 
-## Mevcut Durum
-- 20 Ekim 2026 commit'inden sonraki tüm değişiklikler **commit edilmedi** (NEX-012). Ayrıntı: `LOG.md`.
-- Çalışan özellikler (kullanıcı denedi): başlat / kapat / yeniden başlat (gerçek süreç), çalışıyor durumu, konum aç, yönetici modu, başlangıçta çalıştır, otomatik keşif, çalışma grupları, sürükle-bırak, saat / hava / takvim / not widget'ları.
-- Kullanıcı kontrolü bekleyenler: kart ikonları (NEX-010), CPU / GPU / RAM widget'ları ve sıcaklık (NEX-003), Güç Tüketimi widget'ı (NEX-011; GPU gücü düzeltmesi 25.11 22:15 yapıldı, derlenip denenmedi).
-- Sensörler `electron/sensors.cjs` içinde `koffi` ile okunuyor; PowerShell, gizli süreç veya yönetici izni yok.
-- Kaldırılanlar: Ctrl+Space kısayolu (kullanıcı kararı), marka logoları ve tüm Antigravity dosyaları, eski betikler / önizlemeler / Gemini protokol dosyaları, eski `release/`.
-- Paketleme: yalnız NSIS. Store (MSIX) hazırlığı başlamadı (NEX-004). Store adı: "NEXUS: Your Desktop Hub" (Partner Center'da tutuldu).
-- Web sitesi ve yasal metinler YAYINDA: https://aedogan.github.io/nexus-site/ (public depo `AEDogan/nexus-site`; kaynak `docs/`, `legal/`). Nexus kod deposu private kalır; yayından önce kod karartma yapılacak. Sözleşme kabulü yalnız Store yöntemiyle (ilk açılış ekranı ertelendi, NEX-016). Sırada 6 dil (NEX-014), NSIS (NEX-015).
-- Store mağaza sayfası (Store listings) Incomplete: zorunlu açıklama + en az 1 ekran görüntüsü. İngilizce metinler hazır: `store/store_listing_en.md`. Ekran görüntüleri bekliyor: uygulama arayüzü şu an Türkçe; İngilizce sayfaya Türkçe ekran görüntüsü konması kullanıcı kararını bekliyor (IS_PLANI NEX-017).
-- Kullanıcının günlük NEXUS'u `node_modules\electron\dist\NEXUS.exe` ile `dist/` klasöründen açılıyor. Yedek: `work\NEXUS.exe.yedek`.
+## Mevcut Durum (26 Kasım 2026, 13:45)
+- **Çalıştırıcı:** `work\runner\CALISTIRICI.cmd` açıkken Claude bilgisayarda derleme/test/paketleme yapar (`inbox` → `outbox`). İş bitince pencere kapatılabilir.
+- Günlük NEXUS: `OneDrive\Masaüstü\kısayollar\AI tech\NEXUS.lnk` → `node_modules\electron\dist\NEXUS.exe "C:\Projeler\nexus"` (kısayol doğru; kod değişince `npm run build` + yeniden aç). Yedek: `work\NEXUS.exe.yedek`.
+- 6 dil tamam (EN, TR, DE, zh-CN, pt-BR, ja). Tema okunabilirliği düzeltildi; Ayarlar sadeleşti (tema listesi açılır-kapanır, bilgi bildirimleri yok, "Zorla kapatma" yok). Kullanıcı kontrolü bekliyor.
+- Paketleme: `node scripts/pack.cjs` → `release\NEXUS-Setup-1.1.0.exe` (NSIS, İngilizce sözleşme sayfası) + `release\NEXUS-1.1.0-store.appx` (MSIX). Paket kopyası karartılır, kaynak açık kalır. Store kimliği `build\store-identity.json` Partner Center'dan doğrulandı (`DoganSoftware.NexusYourDesktopHub`, "Nexus: Your Desktop Hub", Store ID 9P322GQP0JXC).
+- Commit edilmedi: 26.11 00:41 commit'inden sonraki tüm değişiklikler (dil, tema, paketleme). Kullanıcı onayından sonra commit + push.
+- Bekleyen kullanıcı kontrolleri: GPU gücü, ikonlar, CPU / GPU / Güç / RAM widget'ları (NEX-003, NEX-010, NEX-011).
+- Web sitesi ve yasal metinler yayında: https://aedogan.github.io/nexus-site/ . Store listing metni ve 6 ekran görüntüsü hazır (`store/`), Partner Center'a girilmedi (NEX-017).
 
-## Son Doğrulama (25 Kasım 2026)
-- Windows (kullanıcı çalıştırdı): `npm install` (koffi kuruldu), `npm run build` 21:33'te geçti (`tsc -b` dahil).
-- Kum havuzu (yeni klasör düzeninin tam kopyası): `tsc -b` 0 hata, `vitest` 33/33, `vite build` geçti, `oxlint` 0 hata.
-- `sensors.cjs` mantığı sahte Windows DLL'leriyle test edildi; gerçek donanım okuması kullanıcı kontrolü bekliyor.
-- Canlı Electron testleri: `tests/e2e/features` (önce `npx vite build --outDir work/dist`), `tests/e2e/launch`. Yeni widget kontrolleri eklendi, henüz çalıştırılmadı.
+## Son Doğrulama (26 Kasım 2026)
+- Windows (çalıştırıcı): `npm run build` geçti, vitest 46/46, oxlint 0 hata. NSIS paketi üretildi; karartılmış `release\win-unpacked\NEXUS.exe` ayrı userData ile açıldı, çökme yok.
+- Kum havuzu: karartılmış arayüz headless Chrome'da 6 dilde konsol hatasız çizildi.
 
 ## Sıradaki Tek İş
-1. Kullanıcı `npm run build` çalıştırıp NEXUS'u tepsiden kapatıp yeniden açsın; GPU gücü geliyor mu baksın (gelmezse `%APPDATA%` altındaki NEXUS klasöründe `sensors-diag.json`); ikonları ve CPU / GPU / Güç / RAM widget'larını kontrol etsin.
-2. Kullanıcı Partner Center'a gizlilik ve ek lisans koşulları adreslerini girsin (IS_PLANI NEX-013).
-3. NEX-017: ekran görüntüsü dili kararı, ardından görüntülerin üretilmesi.
-4. Git commit + push (NEX-012, kullanıcı onayıyla).
-5. NEX-014 (6 dil), NEX-015 (NSIS), NEX-008 (Electron güncellemesi), ardından NEX-004 (Store; alt adımlar tek tek onayla).
+1. Kullanıcı açık NEXUS'ta kontrol etsin: temalar (özellikle Carbon Matrix, Neo-Mint), Ayarlar, dil seçimi; `release\NEXUS-Setup-1.1.0.exe` kurulumunu deneyebilir.
+2. Kullanıcı MSIX'i Partner Center Packages sayfasına yüklüyor (164 MB, Claude yükleyemez; 14:09 başladı); sonra Claude listing + gönderim seçeneklerini doldurur (NEX-004, NEX-017). Commit + push kullanıcının açık onayını bekliyor.
+3. Sonra: NEX-008 (Electron güncellemesi), bekleyen widget kontrolleri.
 
 Açık işlerin tamamı ve ayrıntısı: `IS_PLANI.md`.

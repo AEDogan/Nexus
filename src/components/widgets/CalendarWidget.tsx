@@ -1,8 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { WidgetBodyProps } from './WidgetPanel';
+import { t, sysLocale, firstDayOfWeek } from '../../i18n';
 
-const DAYS = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'];
+// Gün adları ve haftanın ilk günü Windows bölge biçimine göre (NEX-014 kullanıcı kararı)
+const weekdayNames = (first: number) => {
+  const fmt = new Intl.DateTimeFormat(sysLocale(), { weekday: 'short' });
+  // 1 Ocak 2024 Pazartesi: 1 = Pazartesi … 7 = Pazar
+  return Array.from({ length: 7 }, (_, i) => fmt.format(new Date(2024, 0, ((first - 1 + i) % 7) + 1)));
+};
 
 export const CalendarWidget: React.FC<WidgetBodyProps> = ({ size, theme }) => {
   const [today, setToday] = useState(() => new Date());
@@ -18,11 +24,11 @@ export const CalendarWidget: React.FC<WidgetBodyProps> = ({ size, theme }) => {
     return (
       <div className="h-full flex flex-col items-start justify-center" data-testid="calendar-body">
         <div className="text-[11px] font-semibold uppercase" style={{ color: theme.accent }}>
-          {today.toLocaleDateString('tr-TR', { weekday: 'long' })}
+          {today.toLocaleDateString(sysLocale(), { weekday: 'long' })}
         </div>
         <div className="text-3xl font-bold leading-none" style={{ color: theme.textPrimary }}>{today.getDate()}</div>
         <div className="text-[11px] capitalize" style={{ color: theme.textSecondary }}>
-          {today.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' })}
+          {today.toLocaleDateString(sysLocale(), { month: 'long', year: 'numeric' })}
         </div>
       </div>
     );
@@ -31,7 +37,9 @@ export const CalendarWidget: React.FC<WidgetBodyProps> = ({ size, theme }) => {
   const view = new Date(today.getFullYear(), today.getMonth() + offset, 1);
   const year = view.getFullYear();
   const month = view.getMonth();
-  const firstWeekday = (view.getDay() + 6) % 7; // Pazartesi = 0
+  const first = firstDayOfWeek(); // 1 = Pazartesi … 7 = Pazar
+  const days = weekdayNames(first);
+  const firstWeekday = (view.getDay() - (first % 7) + 7) % 7;
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const cells: (number | null)[] = [
     ...Array(firstWeekday).fill(null),
@@ -44,25 +52,25 @@ export const CalendarWidget: React.FC<WidgetBodyProps> = ({ size, theme }) => {
   return (
     <div data-testid="calendar-body">
       <div className="flex items-center justify-between mb-1">
-        <button type="button" onClick={() => setOffset(offset - 1)} className="p-0.5 rounded hover:bg-teal-500/10" title="Önceki ay">
+        <button type="button" onClick={() => setOffset(offset - 1)} className="p-0.5 rounded hover:bg-teal-500/10" title={t('calendar.prev')}>
           <ChevronLeft size={13} />
         </button>
         <button
           type="button"
           onClick={() => setOffset(0)}
           className="text-xs font-semibold capitalize"
-          title="Bugüne dön"
+          title={t('calendar.today')}
           style={{ color: theme.textPrimary }}
         >
-          {view.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' })}
+          {view.toLocaleDateString(sysLocale(), { month: 'long', year: 'numeric' })}
         </button>
-        <button type="button" onClick={() => setOffset(offset + 1)} className="p-0.5 rounded hover:bg-teal-500/10" title="Sonraki ay">
+        <button type="button" onClick={() => setOffset(offset + 1)} className="p-0.5 rounded hover:bg-teal-500/10" title={t('calendar.next')}>
           <ChevronRight size={13} />
         </button>
       </div>
       <div className="grid grid-cols-7 gap-y-0.5 text-center">
-        {DAYS.map((d) => (
-          <div key={d} className="text-[9px] font-bold uppercase" style={{ color: theme.textSecondary }}>{d}</div>
+        {days.map((d, i) => (
+          <div key={i} className="text-[9px] font-bold uppercase" style={{ color: theme.textSecondary }}>{d}</div>
         ))}
         {cells.map((d, i) => (
           <div

@@ -3,10 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import App from '../App';
 import { DEMO_APPS, DEMO_CATEGORIES } from './fixtures/testData';
+import { setLanguageSetting } from '../i18n';
 
 describe('NEXUS Comprehensive User Interaction Tests', () => {
   beforeEach(() => {
     localStorage.clear();
+    // Bu testler Türkçe arayüz metinlerini arar; İngilizce ve dil seçimi i18n.test.tsx'te
+    setLanguageSetting('tr');
     localStorage.setItem('nexus_apps', JSON.stringify(DEMO_APPS));
     localStorage.setItem('nexus_categories', JSON.stringify(DEMO_CATEGORIES));
   });
@@ -26,7 +29,7 @@ describe('NEXUS Comprehensive User Interaction Tests', () => {
     expect(screen.getByTestId('search-input')).toBeDefined();
     expect(screen.getByTestId('add-app-btn')).toBeDefined();
     expect(screen.getByTestId('settings-btn')).toBeDefined();
-    expect(screen.getByTestId('category-tab-Tümü')).toBeDefined();
+    expect(screen.getByTestId('category-tab-__all__')).toBeDefined();
     expect(screen.getByTestId('app-card-app-1')).toBeDefined(); // Antigravity
     expect(screen.getByTestId('app-card-app-2')).toBeDefined(); // VS Code
     expect(screen.getByTestId('app-card-app-5')).toBeDefined(); // AI Dev Workgroup
@@ -68,7 +71,7 @@ describe('NEXUS Comprehensive User Interaction Tests', () => {
     expect(screen.getByTestId('app-card-app-5')).toBeDefined();
 
     // Click Tümü
-    await user.click(screen.getByTestId('category-tab-Tümü'));
+    await user.click(screen.getByTestId('category-tab-__all__'));
     expect(screen.getByTestId('app-card-app-1')).toBeDefined();
     expect(screen.getByTestId('app-card-app-7')).toBeDefined();
   });
@@ -208,6 +211,8 @@ describe('NEXUS Comprehensive User Interaction Tests', () => {
       'carbon-matrix'
     ];
 
+    // Tema listesi açılır-kapanır (varsayılan kapalı)
+    await user.click(screen.getByTestId('themes-toggle'));
     // Click every single theme button
     for (const tid of allThemeIds) {
       const themeBtn = screen.getByTestId(`theme-option-${tid}`);
@@ -222,8 +227,6 @@ describe('NEXUS Comprehensive User Interaction Tests', () => {
     await user.click(screen.getByTestId('toggle-auto-discover'));
     expect(localStorage.getItem('nexus_auto_discover')).toBe('false');
 
-    await user.click(screen.getByTestId('toggle-force-kill'));
-    expect(localStorage.getItem('nexus_force_kill')).toBe('true');
 
     // Click Reset Library button
     await user.click(screen.getByTestId('reset-library-btn'));
@@ -416,7 +419,7 @@ describe('NEXUS Comprehensive User Interaction Tests', () => {
     render(<App />);
 
     const card3 = screen.getByTestId('app-card-app-3');
-    const favCatTab = screen.getByTestId('category-tab-Favoriler');
+    const favCatTab = screen.getByTestId('category-tab-__favorites__');
 
     const dataTransfer = {
       setData: vi.fn(),

@@ -1,6 +1,23 @@
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
+// Ana süreçten additionalArguments ile gelen Windows dil tercihleri ve bölge biçimi (NEX-014)
+function argValue(name) {
+  const prefix = `--${name}=`;
+  const hit = (process.argv || []).find((a) => typeof a === 'string' && a.startsWith(prefix));
+  if (!hit) return '';
+  try { return decodeURIComponent(hit.slice(prefix.length)); } catch { return ''; }
+}
+let systemLanguages = [];
+try {
+  const parsed = JSON.parse(argValue('nexus-langs') || '[]');
+  if (Array.isArray(parsed)) systemLanguages = parsed.filter((x) => typeof x === 'string').slice(0, 20);
+} catch { /* yok say */ }
+const systemLocale = argValue('nexus-locale');
+
 contextBridge.exposeInMainWorld('electronAPI', {
+  systemLanguages,
+  systemLocale,
+  setLanguage: (lang) => ipcRenderer.invoke('set-language', typeof lang === 'string' ? lang : ''),
   launchApp: (appConfig) => ipcRenderer.invoke('launch-app', appConfig),
   stopApp: (cfg) => ipcRenderer.invoke('stop-app', cfg),
   getRunningStates: (list) => ipcRenderer.invoke('get-running-states', list),

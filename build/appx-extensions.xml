@@ -1,0 +1,3 @@
+        <desktop:Extension Category="windows.startupTask" Executable="app\NEXUS.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="NexusStartup" Enabled="false" DisplayName="NEXUS" />
+        </desktop:Extension>

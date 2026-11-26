@@ -24,6 +24,7 @@ import { SystemWidget } from './SystemWidget';
 import { CpuWidget } from './CpuWidget';
 import { GpuWidget } from './GpuWidget';
 import { PowerWidget } from './PowerWidget';
+import { t, type Key } from '../../i18n';
 
 // 'system' = RAM widget'ı (eski adıyla kayıtlı widget'lar bozulmasın diye tür adı korunuyor)
 export type WidgetType = 'clock' | 'weather' | 'calendar' | 'notes' | 'cpu' | 'gpu' | 'power' | 'system';
@@ -43,18 +44,19 @@ export interface WidgetBodyProps {
   setData: (patch: Record<string, any>) => void;
 }
 
-export const WIDGET_CATALOG: { type: WidgetType; label: string; icon: React.ElementType; defaultSize: WidgetSize }[] = [
-  { type: 'clock', label: 'Saat', icon: ClockIcon, defaultSize: 'small' },
-  { type: 'weather', label: 'Hava Durumu', icon: CloudSun, defaultSize: 'small' },
-  { type: 'calendar', label: 'Takvim', icon: CalendarDays, defaultSize: 'wide' },
-  { type: 'notes', label: 'Not', icon: StickyNote, defaultSize: 'wide' },
-  { type: 'cpu', label: 'CPU ve Sıcaklık', icon: Cpu, defaultSize: 'small' },
-  { type: 'gpu', label: 'GPU ve Sıcaklık', icon: MonitorCog, defaultSize: 'small' },
-  { type: 'power', label: 'Güç Tüketimi', icon: Zap, defaultSize: 'wide' },
-  { type: 'system', label: 'RAM', icon: MemoryStick, defaultSize: 'small' }
+// Ad, ekranda seçili dilde: t(`widget.${type}`)
+export const WIDGET_CATALOG: { type: WidgetType; icon: React.ElementType; defaultSize: WidgetSize }[] = [
+  { type: 'clock', icon: ClockIcon, defaultSize: 'small' },
+  { type: 'weather', icon: CloudSun, defaultSize: 'small' },
+  { type: 'calendar', icon: CalendarDays, defaultSize: 'wide' },
+  { type: 'notes', icon: StickyNote, defaultSize: 'wide' },
+  { type: 'cpu', icon: Cpu, defaultSize: 'small' },
+  { type: 'gpu', icon: MonitorCog, defaultSize: 'small' },
+  { type: 'power', icon: Zap, defaultSize: 'wide' },
+  { type: 'system', icon: MemoryStick, defaultSize: 'small' }
 ];
 
-const SIZE_LABEL: Record<WidgetSize, string> = { small: 'Küçük', wide: 'Geniş', large: 'Büyük' };
+const widgetLabel = (type: WidgetType) => t(`widget.${type}` as Key);
 const NEXT_SIZE: Record<WidgetSize, WidgetSize> = { small: 'wide', wide: 'large', large: 'small' };
 
 const STORAGE_KEY = 'nexus_widgets';
@@ -161,11 +163,11 @@ export const WidgetPanel: React.FC<PanelProps> = ({ theme, cardBg, textColor, te
           data-testid="widgets-toggle"
           onClick={() => setOpen(!open)}
           className="flex items-center gap-2 select-none"
-          title={open ? "Widget'ları gizle" : "Widget'ları göster"}
+          title={open ? t('widgets.hide') : t('widgets.show')}
         >
           <LayoutGrid size={13} style={{ color: theme.accent }} />
           <span className="text-xs font-bold tracking-wider uppercase" style={{ color: textColor, textShadow }}>
-            Widget'lar
+            {t('widgets.title')}
           </span>
           {widgets.length > 0 && (
             <span className="text-[9px] font-mono px-1.5 py-0.5 rounded-full font-semibold" style={{ backgroundColor: theme.badgeBg, color: theme.accent }}>
@@ -186,7 +188,7 @@ export const WidgetPanel: React.FC<PanelProps> = ({ theme, cardBg, textColor, te
             className="h-7 px-2.5 rounded-full text-xs font-semibold border border-dashed inline-flex items-center gap-1 hover:scale-102 active:scale-95 transition-all"
             style={{ borderColor: theme.cardBorder, color: theme.textPrimary, backgroundColor: theme.accentBg }}
           >
-            <Plus size={12} style={{ color: theme.accent }} /> Widget ekle
+            <Plus size={12} style={{ color: theme.accent }} /> {t('widgets.add')}
           </button>
           {menuOpen && (
             <div
@@ -206,7 +208,7 @@ export const WidgetPanel: React.FC<PanelProps> = ({ theme, cardBg, textColor, te
                   onClick={() => addWidget(c.type)}
                   className="w-full px-3 py-1.5 text-xs flex items-center gap-2 hover:bg-teal-500/10 text-left"
                 >
-                  <c.icon size={14} style={{ color: theme.accent }} /> {c.label}
+                  <c.icon size={14} style={{ color: theme.accent }} /> {widgetLabel(c.type)}
                 </button>
               ))}
             </div>
@@ -221,7 +223,7 @@ export const WidgetPanel: React.FC<PanelProps> = ({ theme, cardBg, textColor, te
           className="w-full rounded-2xl border border-dashed py-3 text-[11px] opacity-80 hover:opacity-100"
           style={{ borderColor: theme.cardBorder, color: theme.textPrimary, backgroundColor: theme.accentBg }}
         >
-          Saat, hava durumu, takvim, not, CPU, GPU, güç veya RAM widget'ı ekleyin
+          {t('widgets.emptyHint')}
         </button>
       )}
 
@@ -264,20 +266,20 @@ export const WidgetPanel: React.FC<PanelProps> = ({ theme, cardBg, textColor, te
                     }}
                     onDragEnd={() => { setDragId(null); setOverId(null); }}
                     className="cursor-grab active:cursor-grabbing opacity-30 group-hover:opacity-70"
-                    title="Sürükleyerek sırala"
+                    title={t('widgets.dragSort')}
                   >
                     <GripVertical size={12} />
                   </span>
                   <def.icon size={11} style={{ color: theme.accent }} />
                   <span className="text-[10px] font-bold uppercase tracking-wider truncate flex-1" style={{ color: theme.textSecondary }}>
-                    {def.label}
+                    {widgetLabel(def.type)}
                   </span>
                   <button
                     type="button"
                     data-testid={`widget-size-${w.id}`}
                     onClick={() => cycleSize(w.id)}
                     className="p-0.5 rounded opacity-0 group-hover:opacity-70 hover:!opacity-100 transition-opacity text-[9px] font-semibold flex items-center gap-0.5"
-                    title={`Boyut: ${SIZE_LABEL[w.size]} (değiştirmek için tıklayın)`}
+                    title={t('widgets.sizeTitle', { size: t(`widgets.size.${w.size}` as Key) })}
                   >
                     <Maximize2 size={11} />
                   </button>
@@ -286,7 +288,7 @@ export const WidgetPanel: React.FC<PanelProps> = ({ theme, cardBg, textColor, te
                     data-testid={`widget-remove-${w.id}`}
                     onClick={() => removeWidget(w.id)}
                     className="p-0.5 rounded opacity-0 group-hover:opacity-70 hover:!opacity-100 transition-opacity"
-                    title="Widget'ı kaldır"
+                    title={t('widgets.remove')}
                   >
                     <X size={12} />
                   </button>

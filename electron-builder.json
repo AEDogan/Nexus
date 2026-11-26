@@ -1,10 +1,10 @@
 {
   "appId": "com.nexus.launcher",
   "productName": "NEXUS",
-  "copyright": "Copyright © 2026 NEXUS",
+  "copyright": "Copyright © 2026 Ahmet Ergun Doğan",
   "directories": {
     "output": "release",
-    "buildResources": "public"
+    "buildResources": "build"
   },
   "compression": "maximum",
   "asar": true,
@@ -23,7 +23,15 @@
     "target": [
       {
         "target": "nsis",
-        "arch": ["x64"]
+        "arch": [
+          "x64"
+        ]
+      },
+      {
+        "target": "appx",
+        "arch": [
+          "x64"
+        ]
       }
     ],
     "icon": "public/nexus_icon.ico",
@@ -41,6 +49,45 @@
     "installerHeaderIcon": "public/nexus_icon.ico",
     "uninstallDisplayName": "${productName}",
     "deleteAppDataOnUninstall": false,
-    "runAfterFinish": true
+    "runAfterFinish": true,
+    "license": "build/license_en.txt",
+    "multiLanguageInstaller": true,
+    "displayLanguageSelector": true,
+    "installerLanguages": [
+      "en_US",
+      "tr_TR",
+      "de_DE",
+      "zh_CN",
+      "pt_BR",
+      "ja_JP"
+    ],
+    "language": "1033"
+  },
+  "electronFuses": {
+    "runAsNode": false,
+    "enableCookieEncryption": true,
+    "enableNodeOptionsEnvironmentVariable": false,
+    "enableNodeCliInspectArguments": false,
+    "enableEmbeddedAsarIntegrityValidation": true,
+    "onlyLoadAppFromAsar": true,
+    "loadBrowserProcessSpecificV8Snapshot": false,
+    "grantFileProtocolExtraPrivileges": false
+  },
+  "appx": {
+    "applicationId": "NEXUS",
+    "backgroundColor": "#0b101a",
+    "showNameOnTiles": false,
+    "languages": [
+      "en-US",
+      "tr-TR",
+      "de-DE",
+      "zh-CN",
+      "pt-BR",
+      "ja-JP"
+    ],
+    "minVersion": "10.0.17763.0",
+    "maxVersionTested": "10.0.26100.0",
+    "customExtensionsPath": "build/appx-extensions.xml",
+    "artifactName": "${productName}-${version}-store.${ext}"
   }
 }

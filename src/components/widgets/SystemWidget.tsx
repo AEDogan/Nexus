@@ -1,6 +1,7 @@
 import React from 'react';
 import type { WidgetBodyProps } from './WidgetPanel';
 import { api, usePoll, useHistory, Ring, Sparkline, Detail } from './hwShared';
+import { t } from '../../i18n';
 
 // RAM widget'ı (eski "CPU / RAM" widget'ı; kayıtlı widget'lar bozulmasın diye türü hâlâ 'system').
 // CPU 25.11.2026'da ayrı CPU widget'ına taşındı.
@@ -20,10 +21,10 @@ export const SystemWidget: React.FC<WidgetBodyProps> = ({ size, theme }) => {
   const hist = useHistory(memPct, stats);
 
   if (!stats || memPct == null) {
-    return <div className="text-[11px] py-2" style={{ color: theme.textSecondary }} data-testid="system-body">Ölçülüyor…</div>;
+    return <div className="text-[11px] py-2" style={{ color: theme.textSecondary }} data-testid="system-body">{t('common.measuring')}</div>;
   }
 
-  const up = `${Math.floor(stats.uptime / 3600)} sa ${Math.floor((stats.uptime % 3600) / 60)} dk`;
+  const up = t('dur.hm', { h: Math.floor(stats.uptime / 3600), m: Math.floor((stats.uptime % 3600) / 60) });
 
   return (
     <div className="pb-1" data-testid="system-body">
@@ -34,12 +35,12 @@ export const SystemWidget: React.FC<WidgetBodyProps> = ({ size, theme }) => {
             {gb(stats.memUsed)}
             <span className="font-normal" style={{ fontSize: 11, color: theme.textSecondary }}> / {gb(stats.memTotal)} GB</span>
           </div>
-          {size !== 'small' && <Detail theme={theme}>Açık kalma süresi: {up}</Detail>}
+          {size !== 'small' && <Detail theme={theme}>{t('ram.uptime', { t: up })}</Detail>}
         </div>
       </div>
       {size === 'large' && (
         <div className="mt-2">
-          <Sparkline data={hist} max={100} color={theme.accent} theme={theme} label="Kullanım (son 80 sn)" />
+          <Sparkline data={hist} max={100} color={theme.accent} theme={theme} label={t('hw.usage80')} />
         </div>
       )}
     </div>

@@ -10,6 +10,8 @@ import {
   Lock,
   Layers
 } from 'lucide-react';
+import { t } from '../../i18n';
+import { isSystemCategory, categoryLabel, CAT_ALL, CAT_FAVORITES } from '../../data/initialData';
 
 interface CategoryModalProps {
   isOpen: boolean;
@@ -63,8 +65,8 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
   };
 
   const getAppCount = (cat: string) => {
-    if (cat === 'Tümü') return apps.length;
-    if (cat === 'Favoriler') return apps.filter((a) => a.favorite).length;
+    if (cat === CAT_ALL) return apps.length;
+    if (cat === CAT_FAVORITES) return apps.filter((a) => a.favorite).length;
     return apps.filter((a) => a.category === cat).length;
   };
 
@@ -106,9 +108,9 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
               <Layers size={18} style={{ color: theme.accent }} />
             </div>
             <div>
-              <h3 className="text-sm font-bold tracking-wide">Grupları & Kategorileri Yönet</h3>
+              <h3 className="text-sm font-bold tracking-wide">{t('catModal.title')}</h3>
               <p className="text-[11px] font-medium" style={{ color: theme.textSecondary }}>
-                Grup ekleyin, adını değiştirin veya kaldırın.
+                {t('catModal.sub')}
               </p>
             </div>
           </div>
@@ -124,7 +126,7 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
         {/* 1. YENİ GRUP EKLE FORMU */}
         <form onSubmit={handleAddSubmit} className="space-y-2">
           <label className="block text-xs font-bold uppercase tracking-wider opacity-80">
-            Yeni Grup / Kategori Ekle
+            {t('catModal.newLabel')}
           </label>
           <div className="flex gap-2">
             <input
@@ -132,7 +134,7 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Örn: 3D Modelleme, DevOps..."
+              placeholder={t('catModal.placeholder')}
               className="flex-1 text-xs rounded-xl px-3.5 py-2 border focus:outline-none focus:ring-2 focus:ring-teal-400 font-medium transition-all"
               style={{
                 backgroundColor: theme.inputBg,
@@ -150,7 +152,7 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
                 color: '#ffffff'
               }}
             >
-              <Plus size={14} /> Ekle
+              <Plus size={14} /> {t('common.add')}
             </button>
           </div>
         </form>
@@ -158,11 +160,11 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
         {/* 2. MEVCUT GRUPLAR LİSTESİ */}
         <div>
           <label className="block text-xs font-bold uppercase tracking-wider opacity-80 mb-2">
-            Mevcut Gruplar ({categories.length})
+            {t('catModal.existing', { n: categories.length })}
           </label>
           <div className="max-h-60 overflow-y-auto space-y-1.5 pr-1 custom-scrollbar">
             {categories.map((cat) => {
-              const isProtected = cat === 'Tümü' || cat === 'Favoriler';
+              const isProtected = isSystemCategory(cat);
               const count = getAppCount(cat);
               const isEditingThis = editingCategory === cat;
 
@@ -198,7 +200,7 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
                         type="button"
                         onClick={() => handleSaveEdit(cat)}
                         className="p-1.5 rounded-lg bg-teal-500/20 text-teal-400 hover:bg-teal-500/30 transition-colors"
-                        title="Kaydet"
+                        title={t('common.save')}
                       >
                         <Check size={13} />
                       </button>
@@ -206,7 +208,7 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
                         type="button"
                         onClick={handleCancelEdit}
                         className="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition-colors opacity-70"
-                        title="İptal"
+                        title={t('common.cancel')}
                       >
                         <X size={13} />
                       </button>
@@ -214,7 +216,7 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
                   ) : (
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="text-xs font-semibold truncate" style={{ color: theme.textPrimary }}>
-                        {cat}
+                        {categoryLabel(cat)}
                       </span>
                       <span
                         className="text-[9px] font-mono px-1.5 py-0.2 rounded-full font-medium"
@@ -224,7 +226,7 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
                           border: `1px solid ${theme.cardBorder}`
                         }}
                       >
-                        {count} {count === 1 ? 'öğe' : 'öğe'}
+                        {t(count === 1 ? 'catModal.item1' : 'catModal.itemN', { n: count })}
                       </span>
                     </div>
                   )}
@@ -234,7 +236,7 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
                     <div className="flex items-center gap-1 shrink-0">
                       {isProtected ? (
                         <span className="text-[10px] opacity-40 flex items-center gap-1 font-mono px-1.5 py-0.5">
-                          <Lock size={10} /> Sistem
+                          <Lock size={10} /> {t('cat.system')}
                         </span>
                       ) : (
                         <>
@@ -243,7 +245,7 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
                             data-testid={`rename-cat-${cat}`}
                             onClick={() => handleStartEdit(cat)}
                             className="p-1.5 rounded-lg opacity-60 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/10 transition-all"
-                            title="Grubu Yeniden Adlandır"
+                            title={t('catModal.rename')}
                           >
                             <Edit3 size={12} />
                           </button>
@@ -252,7 +254,7 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
                             data-testid={`delete-cat-${cat}`}
                             onClick={() => onDeleteCategory(cat)}
                             className="p-1.5 rounded-lg opacity-60 hover:opacity-100 hover:bg-red-500/10 hover:text-red-400 transition-all"
-                            title="Grubu Kaldır / Sil"
+                            title={t('catModal.delete')}
                           >
                             <Trash2 size={12} />
                           </button>
@@ -274,7 +276,7 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
             className="px-4 py-2 rounded-xl text-xs font-semibold opacity-70 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/10 transition-all"
             style={{ color: theme.textPrimary }}
           >
-            Tamam
+            {t('common.ok')}
           </button>
         </div>
       </div>

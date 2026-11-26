@@ -5,6 +5,7 @@ const fs = require('fs/promises');
 const fsSync = require('fs');
 const { spawn, execFile, execFileSync } = require('child_process');
 const { initSensors, getSensorStats, setPowerTracking, stopSensors } = require('./sensors.cjs');
+const { tm, setLang, systemLanguages, systemLocale } = require('./i18n.cjs');
 
 let mainWindow;
 let tray;
@@ -160,7 +161,38 @@ function toggleWindow() {
   }
 }
 
+// --- Microsoft Store (MSIX) sürümü: başlangıçta çalıştırma Windows StartupTask ile (NEX-004) ---
+// Paketli uygulamada HKCU Run anahtarı sanallaştırılır ve çalışmaz. Manifestte TaskId "NexusStartup"
+// (build/appx-extensions.xml, varsayılan kapalı) tanımlıdır; kullanıcı Windows Ayarlar > Uygulamalar >
+// Başlangıç'tan açar. Durum, Windows'un StartupTask kaydından okunur (yalnız okuma).
+const IS_STORE = Boolean(process.windowsStore);
+const STARTUP_TASK_ID = 'NexusStartup';
+
+function storePackageFamilyName() {
+  // Kurulum yolu: ...\WindowsApps\<Ad>_<Sürüm>_<Mimari>__<YayıncıKimliği>\app\NEXUS.exe
+  const m = String(process.execPath).match(/WindowsApps[\\/]([^\\/]+)[\\/]/i);
+  if (!m) return null;
+  const parts = m[1].split('_');
+  if (parts.length < 5) return null;
+  return `${parts[0]}_${parts[parts.length - 1]}`;
+}
+
+function getStoreStartupState() {
+  const pfn = storePackageFamilyName();
+  if (!pfn) return false;
+  try {
+    const key = `HKCU\\Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\SystemAppData\\${pfn}\\${STARTUP_TASK_ID}`;
+    const out = execFileSync('reg', ['query', key, '/v', 'State'], { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
+    const m = out.match(/State\s+REG_DWORD\s+0x([0-9a-f]+)/i);
+    // 2 = açık, 4 = ilkeyle açık; 0/1/3 = kapalı
+    return m ? [2, 4].includes(parseInt(m[1], 16)) : false;
+  } catch {
+    return false;
+  }
+}
+
 function getAutoStart() {
+  if (IS_STORE) return getStoreStartupState();
   if (process.platform === 'win32') {
     try {
       const stdout = execFileSync('reg', ['query', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', '/v', 'NEXUS'], { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'ignore'] });
@@ -174,6 +206,12 @@ function getAutoStart() {
 
 function setAutoStart(enable) {
   const shouldEnable = Boolean(enable);
+  if (IS_STORE) {
+    // Store sürümünde uygulama bu ayarı kendisi değiştiremez: Windows'un Başlangıç uygulamaları sayfası açılır,
+    // pencere yeniden odaklanınca arayüz gerçek durumu okur.
+    shell.openExternal('ms-settings:startupapps').catch(() => {});
+    return getStoreStartupState();
+  }
   if (process.platform === 'win32') {
     try {
       if (shouldEnable) {
@@ -221,20 +259,20 @@ function setAutoStart(enable) {
 function updateTrayMenu() {
   if (!tray || tray.isDestroyed()) return;
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: "NEXUS'u Göster / Gizle", click: toggleWindow },
+    { label: tm('tray.toggle'), click: toggleWindow },
     { type: 'separator' },
-    { label: 'Dikey Panel Modu', click: () => setLayoutMode('right-dock') },
-    { label: 'Kayan Widget Modu', click: () => setLayoutMode('floating-widget') },
-    { label: 'Vitrin Modu', click: () => setLayoutMode('full') },
+    { label: tm('tray.dock'), click: () => setLayoutMode('right-dock') },
+    { label: tm('tray.float'), click: () => setLayoutMode('floating-widget') },
+    { label: tm('tray.full'), click: () => setLayoutMode('full') },
     { type: 'separator' },
     {
-      label: 'Windows ile Birlikte Başlat',
+      label: tm('tray.autoStart'),
       type: 'checkbox',
       checked: getAutoStart(),
       click: (item) => setAutoStart(item.checked)
     },
     { type: 'separator' },
-    { label: 'Çıkış', click: () => { app.isQuitting = true; app.quit(); } }
+    { label: tm('tray.quit'), click: () => { app.isQuitting = true; app.quit(); } }
   ]));
 }
 
@@ -281,6 +319,11 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.cjs'),
       nodeIntegration: false,
       contextIsolation: true,
+      // Windows dil tercihleri ve bölge biçimi arayüze ilk çizimden önce eşzamanlı verilir (NEX-014)
+      additionalArguments: [
+        `--nexus-langs=${encodeURIComponent(JSON.stringify(systemLanguages()))}`,
+        `--nexus-locale=${encodeURIComponent(systemLocale())}`
+      ],
     },
     title: 'NEXUS Glass Widget'
   });
@@ -504,10 +547,10 @@ function spawnDetached(command, args, opts) {
 
 function friendlySpawnError(err) {
   const code = err && err.code;
-  if (code === 'ENOENT') return 'Program bulunamadı';
-  if (code === 'EACCES' || code === 'EPERM') return 'Erişim reddedildi (yönetici izni gerekebilir)';
-  if (code === 'EINVAL') return 'Bu dosya doğrudan çalıştırılamıyor';
-  return (err && err.message) || 'Bilinmeyen hata';
+  if (code === 'ENOENT') return tm('err.notFound');
+  if (code === 'EACCES' || code === 'EPERM') return tm('err.access');
+  if (code === 'EINVAL') return tm('err.notExecutable');
+  return (err && err.message) || tm('err.unknown');
 }
 
 // --- Süreç takibi: NEXUS'tan başlatılan uygulamaların gerçek durumu ---
@@ -616,7 +659,7 @@ function spawnElevated(filePath, argsArray, cwd) {
       { encoding: 'utf-8', windowsHide: true, timeout: 120000 }, (err, stdout) => {
         const out = (stdout || '').trim();
         if (out.startsWith('ERR:')) {
-          const msg = /cancel|iptal/i.test(out) ? 'Yönetici izni verilmedi' : out.slice(4).trim();
+          const msg = /cancel|iptal/i.test(out) ? tm('err.uacDenied') : out.slice(4).trim();
           return resolve({ ok: false, error: msg });
         }
         const pid = parseInt(out, 10);
@@ -631,7 +674,7 @@ ipcMain.handle('launch-app', async (event, appConfig) => {
   if (!isTrustedSender(event)) return { success: false, error: 'Unauthorized IPC sender' };
   try {
     let { path: appPath, arguments: args, workingDirectory, type, name: appName, id: appId, runAsAdmin } = appConfig || {};
-    if (!appPath || typeof appPath !== 'string') return { success: false, error: 'Dosya yolu belirtilmemiş' };
+    if (!appPath || typeof appPath !== 'string') return { success: false, error: tm('err.noPath') };
     if (appPath.includes('\0')) return { success: false, error: 'Invalid path: null byte detected' };
     if (typeof appId !== 'string') appId = null;
 
@@ -653,7 +696,7 @@ ipcMain.handle('launch-app', async (event, appConfig) => {
     // Absolute path that still does not exist: report it instead of pretending it started.
     const looksLikeFile = path.isAbsolute(appPath) || /[\\/]/.test(appPath);
     if (looksLikeFile && !fsSync.existsSync(appPath)) {
-      return { success: false, error: `Dosya bulunamadı: ${appPath}` };
+      return { success: false, error: tm('err.fileNotFound', { path: appPath }) };
     }
 
     let argsArray = [];
@@ -722,7 +765,7 @@ ipcMain.handle('launch-app', async (event, appConfig) => {
         trackedProcs.set(appId, { pid: result.pid, exePath: exeTarget });
       }
     } else if (type === 'cmd' || type === 'bat' || ext === '.bat' || ext === '.cmd') {
-      if (appPath.includes('"')) return { success: false, error: 'Geçersiz yol: tırnak işareti içeriyor' };
+      if (appPath.includes('"')) return { success: false, error: tm('err.quote') };
       // cmd.exe: tüm komut satırı tek tırnak çifti içinde verilir (/s), böylece "R&D.bat" gibi
       // & ( ) ^ içeren yollar komut ayırıcı olarak yorumlanmaz.
       const line = [quoteForCmd(appPath), ...argsArray.map(quoteForCmd)].join(' ');
@@ -763,29 +806,32 @@ ipcMain.handle('launch-app', async (event, appConfig) => {
 // 1b. Stop App — önce NEXUS'un başlattığı süreç ağacı, yoksa aynı .exe yolundaki süreçler
 ipcMain.handle('stop-app', async (event, cfg) => {
   if (!isTrustedSender(event)) return { success: false, error: 'Unauthorized IPC sender' };
-  if (process.platform !== 'win32') return { success: false, error: 'Yalnız Windows' };
-  const { id, path: appPath, force } = cfg || {};
-  const forceFlag = force ? ['/F'] : [];
+  if (process.platform !== 'win32') return { success: false, error: tm('err.windowsOnly') };
+  const { id, path: appPath } = cfg || {};
   let stopped = 0;
   let denied = false;
 
-  const tracked = id ? trackedProcs.get(id) : null;
-  if (tracked && pidAlive(tracked.pid)) {
-    const r = await runTaskkill(['/PID', String(tracked.pid), '/T', ...forceFlag]);
+  // Önce normal kapatma isteği (program kaydetme sorusu gösterebilir). Program bu isteği hiç
+  // alamıyorsa (pencere/konsol yok, "yalnız /F ile" yanıtı) zorla kapatılır. Ayrı "Zorla kapatma"
+  // ayarı kaldırıldı (kullanıcı kararı 26.11.2026).
+  const stopPid = async (pid) => {
+    let r = await runTaskkill(['/PID', String(pid), '/T']);
+    if (!r.ok && !/denied|reddedildi|erişim/i.test(r.out) && pidAlive(pid)) {
+      r = await runTaskkill(['/PID', String(pid), '/T', '/F']);
+    }
     if (r.ok) stopped++;
     else if (/denied|reddedildi|erişim/i.test(r.out)) denied = true;
-  }
+  };
+
+  const tracked = id ? trackedProcs.get(id) : null;
+  if (tracked && pidAlive(tracked.pid)) await stopPid(tracked.pid);
 
   const exe = (id && lastKnownExe.get(id)) || resolveExeTarget(appPath);
   if (exe) {
     runningCache.at = 0;
     const running = await getRunningExePaths();
     // Yalnız tam yolu eşleşen süreçler (aynı adlı başka programlara dokunulmaz)
-    for (const pid of running.get(exe.toLowerCase()) || []) {
-      const r = await runTaskkill(['/PID', String(pid), '/T', ...forceFlag]);
-      if (r.ok) stopped++;
-      else if (/denied|reddedildi|erişim/i.test(r.out)) denied = true;
-    }
+    for (const pid of running.get(exe.toLowerCase()) || []) await stopPid(pid);
   }
 
   if (id) trackedProcs.delete(id);
@@ -793,8 +839,8 @@ ipcMain.handle('stop-app', async (event, cfg) => {
     if (id) refreshStatusSoon(id);
     return { success: true };
   }
-  if (denied) return { success: false, error: 'Erişim reddedildi (program yönetici olarak çalışıyor olabilir)' };
-  return { success: false, error: force ? 'Çalışan süreç bulunamadı' : 'Çalışan süreç bulunamadı veya kapatma isteğine yanıt vermedi (Zorla Kapatma modunu deneyin)' };
+  if (denied) return { success: false, error: tm('err.stopDenied') };
+  return { success: false, error: tm('err.noProcess') };
 });
 
 // 1c. Gerçek çalışma durumu: [{id, path}] -> { [id]: boolean }
@@ -819,7 +865,7 @@ ipcMain.handle('open-location', async (event, targetPath) => {
     return { success: false, error: 'Yol yok' };
   }
   const clean = expandEnv(targetPath.trim().replace(/^"|"$/g, ''));
-  if (clean.includes('\0') || !fsSync.existsSync(clean)) return { success: false, error: 'Dosya bulunamadı' };
+  if (clean.includes('\0') || !fsSync.existsSync(clean)) return { success: false, error: tm('err.fileNotFoundShort') };
   if (fsSync.statSync(clean).isDirectory()) {
     const err = await shell.openPath(clean);
     return err ? { success: false, error: err } : { success: true };
@@ -1148,11 +1194,11 @@ ipcMain.handle('scan-shortcuts', async (event, opts) => {
 ipcMain.handle('select-file', async (event) => {
   if (!isTrustedSender(event) || !mainWindow) return null;
   const result = await dialog.showOpenDialog(mainWindow, {
-    title: 'Uygulama veya Kısayol Seçin',
+    title: tm('dlg.pickFile'),
     properties: ['openFile'],
     filters: [
-      { name: 'Çalıştırılabilir Dosyalar (*.exe, *.lnk, *.bat, *.cmd, *.ps1)', extensions: ['exe', 'lnk', 'bat', 'cmd', 'ps1'] },
-      { name: 'Tüm Dosyalar (*.*)', extensions: ['*'] }
+      { name: tm('dlg.executables'), extensions: ['exe', 'lnk', 'bat', 'cmd', 'ps1'] },
+      { name: tm('dlg.allFiles'), extensions: ['*'] }
     ]
   });
 
@@ -1180,7 +1226,7 @@ ipcMain.handle('select-file', async (event) => {
 ipcMain.handle('select-folder', async (event) => {
   if (!isTrustedSender(event) || !mainWindow) return null;
   const result = await dialog.showOpenDialog(mainWindow, {
-    title: 'Klasör Seçin',
+    title: tm('dlg.pickFolder'),
     properties: ['openDirectory']
   });
 
@@ -1241,6 +1287,13 @@ function setLayoutMode(mode) {
   saveCurrentBounds();
   return mode;
 }
+
+// Arayüz dili (NEX-014): tepsi menüsü ve hata metinleri bu dile geçer
+ipcMain.handle('set-language', (event, lang) => {
+  if (!isTrustedSender(event)) return false;
+  if (setLang(lang)) updateTrayMenu();
+  return true;
+});
 
 ipcMain.handle('set-layout-mode', (event, mode) => {
   if (!isTrustedSender(event)) return;

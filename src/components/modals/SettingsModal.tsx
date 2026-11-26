@@ -1,21 +1,23 @@
 import React from 'react';
 import { ThemeConfig, ThemeId, LayoutMode } from '../../types';
 import { THEMES } from '../../data/themes';
+import { readableOn } from '../../data/contrast';
 import { NexusLogo, NexusLogoStyle } from '../common/NexusLogo';
 import { 
   Settings, 
   X, 
   Check, 
   RotateCcw, 
-  Command, 
   Shield, 
   Eye, 
   Sparkles, 
+  ChevronDown,
   Sliders,
   PanelRightClose,
   Square,
   Maximize2
 } from 'lucide-react';
+import { t, pct, AVAILABLE_LANGS, LANG_NAMES, getLanguageSetting, setLanguageSetting, systemLang, type LangSetting, type Key } from '../../i18n';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -30,8 +32,6 @@ interface SettingsModalProps {
   onToggleAutoStart: () => void;
   autoDiscover: boolean;
   onToggleAutoDiscover: () => void;
-  forceKill: boolean;
-  onToggleForceKill: () => void;
   onResetLibrary: () => void;
 }
 
@@ -48,20 +48,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onToggleAutoStart,
   autoDiscover,
   onToggleAutoDiscover,
-  forceKill,
-  onToggleForceKill,
   onResetLibrary
 }) => {
+  const [themesOpen, setThemesOpen] = React.useState(false);
   if (!isOpen) return null;
 
   const themeList = Object.values(THEMES);
 
   const opacityPills = [
-    { value: 0, label: '%0', title: 'Tam Saydam Cam' },
-    { value: 30, label: '%30', title: 'Hafif Cam' },
-    { value: 60, label: '%60', title: 'Buzlu Cam' },
-    { value: 80, label: '%80', title: 'Standart Akrilik' },
-    { value: 100, label: '%100', title: 'Opak Mat' }
+    { value: 0, label: pct(0), title: t('settings.pill0') },
+    { value: 30, label: pct(30), title: t('settings.pill30') },
+    { value: 60, label: pct(60), title: t('settings.pill60') },
+    { value: 80, label: pct(80), title: t('settings.pill80') },
+    { value: 100, label: pct(100), title: t('settings.pill100') }
   ];
 
   return (
@@ -107,9 +106,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <Settings size={20} style={{ color: currentTheme.accent }} />
             </div>
             <div>
-              <h2 className="text-base font-semibold tracking-wide">NEXUS Ayarları</h2>
+              <h2 className="text-base font-semibold tracking-wide">{t('settings.title')}</h2>
               <p className="text-xs" style={{ color: currentTheme.textSecondary }}>
-                Görünüm, cam saydamlığı, sistem entegrasyonu ve kısayollar
+                {t('settings.sub')}
               </p>
             </div>
           </div>
@@ -126,6 +125,34 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* BODY */}
         <div className="flex-1 overflow-y-auto p-6 space-y-8 custom-scrollbar">
+          {/* LANGUAGE (NEX-014) */}
+          <div
+            className="p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            style={{
+              backgroundColor: currentTheme.badgeBg,
+              borderColor: currentTheme.cardBorder
+            }}
+          >
+            <div>
+              <span className="text-xs font-semibold block">{t('settings.language')}</span>
+              <span className="text-[11px]" style={{ color: currentTheme.textSecondary }}>
+                {t('settings.languageSub')}
+              </span>
+            </div>
+            <select
+              data-testid="language-select"
+              value={getLanguageSetting()}
+              onChange={(e) => setLanguageSetting(e.target.value as LangSetting)}
+              className="text-xs rounded-xl px-3 py-1.5 border self-start sm:self-auto focus:outline-none focus:ring-1 focus:ring-teal-400"
+              style={{ borderColor: currentTheme.cardBorder, backgroundColor: currentTheme.inputBg, color: currentTheme.textPrimary }}
+            >
+              <option value="system">{t('settings.langSystem', { name: LANG_NAMES[systemLang()] })}</option>
+              {AVAILABLE_LANGS.map((l) => (
+                <option key={l} value={l}>{LANG_NAMES[l]}</option>
+              ))}
+            </select>
+          </div>
+
           {/* GLASS OPACITY & DENSITY SECTION */}
           <div 
             className="p-5 rounded-2xl border"
@@ -138,10 +165,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div>
                 <h3 className="text-sm font-semibold tracking-wide flex items-center gap-2">
                   <Sliders size={16} style={{ color: currentTheme.accent }} />
-                  Cam Saydamlığı ve Yoğunluk
+                  {t('settings.glass')}
                 </h3>
                 <p className="text-xs mt-0.5" style={{ color: currentTheme.textSecondary }}>
-                  Masaüstü arka plan geçirgenliği, akrilik derinliği ve porselen cam bulanıklığı
+                  {t('settings.glassSub')}
                 </p>
               </div>
               <div 
@@ -152,7 +179,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   color: currentTheme.accent
                 }}
               >
-                %{glassOpacity}
+                {pct(glassOpacity)}
               </div>
             </div>
 
@@ -184,13 +211,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                           ? (currentTheme.isLight ? '#0d9488' : currentTheme.accent) 
                           : 'transparent',
                         borderColor: isActive ? currentTheme.accent : currentTheme.cardBorder,
-                        color: isActive ? '#ffffff' : currentTheme.textPrimary,
+                        color: isActive ? readableOn(currentTheme.isLight ? '#0d9488' : currentTheme.accent) : currentTheme.textPrimary,
                         boxShadow: isActive ? '0 2px 8px rgba(13, 148, 136, 0.3)' : 'none'
                       }}
                       title={pill.title}
                     >
                       <span>{pill.label}</span>
-                      <span className={`text-[9px] font-normal truncate opacity-80 ${isActive ? 'text-white' : ''}`}>
+                      <span className={`text-[9px] font-normal truncate opacity-80`}>
                         {pill.title.split(' ')[0]}
                       </span>
                     </button>
@@ -200,12 +227,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
               <p className="text-[11px] leading-relaxed pt-1" style={{ color: currentTheme.textSecondary }}>
                 {glassOpacity === 0 
-                  ? 'Masaüstünüz arka plandan tamamen kristal netliğinde görünür; sadece kartlar cam üzerinde süzülür.' 
+                  ? t('settings.glassDesc0')
                   : glassOpacity <= 40 
-                    ? 'Hafif geçirgen cam dokusu, yüksek okunabilirlik ile arka plan detaylarını korur.' 
+                    ? t('settings.glassDesc30')
                     : glassOpacity <= 80 
-                      ? 'Dengeli akrilik cam dokusu; modern işletim sistemi estetiği sunar.' 
-                      : 'Maksimum kontrast sağlayan yoğun ve mat koruyucu arka plan.'}
+                      ? t('settings.glassDesc60')
+                      : t('settings.glassDesc100')}
               </p>
             </div>
           </div>
@@ -220,9 +247,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               }}
             >
               <div>
-                <span className="text-xs font-semibold block">Pencere Düzeni & Vitrin Modu</span>
+                <span className="text-xs font-semibold block">{t('settings.layout')}</span>
                 <span className="text-[11px]" style={{ color: currentTheme.textSecondary }}>
-                  Sağ kenara kenetlenen dikey panel, serbest kayan widget veya geniş vitrin
+                  {t('settings.layoutSub')}
                 </span>
               </div>
               <div 
@@ -239,10 +266,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     backgroundColor: layoutMode === 'right-dock' ? currentTheme.accentBg : 'transparent',
                     color: layoutMode === 'right-dock' ? currentTheme.accent : currentTheme.textPrimary
                   }}
-                  title="Sağ Kenar Çubuğu (Dikey 1/3)"
+                  title={t('settings.dockTitle')}
                 >
                   <PanelRightClose size={13} />
-                  <span>Dikey Kenar</span>
+                  <span>{t('settings.dock')}</span>
                 </button>
                 <button
                   data-testid="mode-floating-btn"
@@ -254,10 +281,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     backgroundColor: layoutMode === 'floating-widget' ? currentTheme.accentBg : 'transparent',
                     color: layoutMode === 'floating-widget' ? currentTheme.accent : currentTheme.textPrimary
                   }}
-                  title="Kompakt Kayan Widget"
+                  title={t('settings.floatTitle')}
                 >
                   <Square size={13} />
-                  <span>Kayan Widget</span>
+                  <span>{t('settings.float')}</span>
                 </button>
                 <button
                   data-testid="mode-full-btn"
@@ -269,40 +296,38 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     backgroundColor: layoutMode === 'full' ? currentTheme.accentBg : 'transparent',
                     color: layoutMode === 'full' ? currentTheme.accent : currentTheme.textPrimary
                   }}
-                  title="Tam Vitrin Görünümü"
+                  title={t('settings.fullTitle')}
                 >
                   <Maximize2 size={13} />
-                  <span>Geniş Vitrin</span>
+                  <span>{t('settings.full')}</span>
                 </button>
               </div>
             </div>
           )}
 
-          {/* THEMES SECTION */}
+          {/* THEMES SECTION (kullanıcı kararı 26.11: açılır-kapanır, varsayılan kapalı; "Aktif" etiketi yok) */}
           <div>
-            <div className="flex items-center justify-between mb-4">
+            <button
+              type="button"
+              data-testid="themes-toggle"
+              aria-expanded={themesOpen}
+              onClick={() => setThemesOpen((v) => !v)}
+              className="w-full flex items-center justify-between text-left mb-1 rounded-xl"
+            >
               <div>
                 <h3 className="text-sm font-semibold tracking-wide flex items-center gap-2">
                   <Sparkles size={16} style={{ color: currentTheme.accent }} />
-                  Tasarım & Tema Sistemi (10 Seçenek)
+                  {t('settings.themes')}
                 </h3>
                 <p className="text-xs mt-0.5" style={{ color: currentTheme.textSecondary }}>
-                  Tester Tracker (Neo-Mint Glass) ve Vercel stillerini içeren cam & metalik temalar
+                  {t('settings.themesSub')}
                 </p>
               </div>
-              <span
-                className="text-xs px-3 py-1 rounded-full font-mono font-medium"
-                style={{
-                  backgroundColor: currentTheme.accentBg,
-                  color: currentTheme.accent,
-                  border: `1px solid ${currentTheme.cardBorder}`
-                }}
-              >
-                Aktif: {currentTheme.name}
-              </span>
-            </div>
+              <ChevronDown size={18} className={`shrink-0 transition-transform duration-200 ${themesOpen ? 'rotate-180' : ''}`} style={{ color: currentTheme.textSecondary }} />
+            </button>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {themesOpen && (
+            <div className="grid grid-cols-2 gap-2 mt-3">
               {themeList.map((theme) => {
                 const isSelected = theme.id === currentTheme.id;
                 return (
@@ -310,7 +335,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     key={theme.id}
                     data-testid={`theme-option-${theme.id}`}
                     onClick={() => onSelectTheme(theme.id)}
-                    className="group relative flex items-start gap-3.5 p-3.5 rounded-2xl text-left transition-all duration-200 overflow-hidden"
+                    className="group relative flex items-start gap-2.5 p-2.5 rounded-xl text-left transition-all duration-200 overflow-hidden"
                     style={{
                       backgroundColor: isSelected 
                         ? (currentTheme.isLight ? 'rgba(20, 184, 166, 0.12)' : currentTheme.accentBg) 
@@ -320,47 +345,35 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   >
                     {/* Color Swatch */}
                     <div
-                      className="w-10 h-10 rounded-xl shrink-0 shadow-sm flex items-center justify-center border border-white/40"
+                      className="w-8 h-8 rounded-lg shrink-0 shadow-sm flex items-center justify-center border border-white/40"
                       style={{ background: theme.previewBg }}
                     >
                       {isSelected && <Check size={16} className="text-white drop-shadow" />}
                     </div>
 
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-semibold tracking-wide">
-                          {theme.name}
-                        </span>
-                        {theme.categoryName && (
-                          <span 
-                            className="text-[9px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded"
-                            style={{
-                              backgroundColor: theme.isLight ? 'rgba(13, 148, 136, 0.12)' : 'rgba(255, 255, 255, 0.1)',
-                              color: theme.isLight ? '#0f766e' : '#cbd5e1'
-                            }}
-                          >
-                            {theme.categoryName}
-                          </span>
-                        )}
-                      </div>
+                      <span className="text-xs font-semibold tracking-wide block truncate">
+                        {theme.name}
+                      </span>
                       <p
-                        className="text-[11px] mt-1 line-clamp-2 leading-relaxed"
+                        className="text-[10.5px] mt-0.5 line-clamp-2 leading-snug"
                         style={{ color: currentTheme.textSecondary }}
                       >
-                        {theme.description}
+                        {t(`theme.${theme.id}.desc` as Key)}
                       </p>
                     </div>
                   </button>
                 );
               })}
             </div>
+            )}
           </div>
           {/* HEADER LOGO SECTION */}
           
 
           {/* GENERAL SETTINGS */}
           <div className="space-y-3">
-            <h3 className="text-sm font-semibold tracking-wide">Genel Davranış</h3>
+            <h3 className="text-sm font-semibold tracking-wide">{t('settings.general')}</h3>
 
             <div className="space-y-2">
               <label
@@ -373,9 +386,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <Shield size={16} />
                   </div>
                   <div>
-                    <span className="text-xs font-medium block">Sistem Başlangıcında Çalıştır</span>
+                    <span className="text-xs font-medium block">{t('settings.autoStart')}</span>
                     <span className="text-[11px]" style={{ color: currentTheme.textSecondary }}>
-                      Windows açılışında NEXUS arka planda hazır beklesin
+                      {t('settings.autoStartSub')}
                     </span>
                   </div>
                 </div>
@@ -397,9 +410,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     <Eye size={16} />
                   </div>
                   <div>
-                    <span className="text-xs font-medium block">Otomatik Uygulama Keşfi</span>
+                    <span className="text-xs font-medium block">{t('settings.autoDiscover')}</span>
                     <span className="text-[11px]" style={{ color: currentTheme.textSecondary }}>
-                      Masaüstü ve Başlat menüsündeki yeni kısayolları otomatik tespit et
+                      {t('settings.autoDiscoverSub')}
                     </span>
                   </div>
                 </div>
@@ -411,43 +424,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 />
               </label>
 
-              <label
-                data-testid="toggle-force-kill"
-                className="flex items-center justify-between p-3.5 rounded-2xl cursor-pointer transition-colors hover:bg-black/5"
-                style={{ border: `1px solid ${currentTheme.cardBorder}` }}
-              >
-                <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-xl bg-black/5 opacity-80">
-                    <Command size={16} />
-                  </div>
-                  <div>
-                    <span className="text-xs font-medium block">Zorla Kapatma (Force Kill) Modu</span>
-                    <span className="text-[11px]" style={{ color: currentTheme.textSecondary }}>
-                      Kapatma isteğine yanıt vermeyen süreçleri anında sonlandır
-                    </span>
-                  </div>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={forceKill}
-                  onChange={onToggleForceKill}
-                  className="w-4 h-4 rounded accent-teal-600 cursor-pointer"
-                />
-              </label>
             </div>
           </div>
 
           {/* RESET DATA */}
           <div className="pt-2 flex justify-between items-center">
             <span className="text-xs" style={{ color: currentTheme.textSecondary }}>
-              Tüm kütüphaneyi varsayılan veri setine döndür:
+              {t('settings.resetLabel')}
             </span>
             <button
               data-testid="reset-library-btn"
               onClick={onResetLibrary}
               className="px-4 py-2 rounded-xl text-xs font-medium flex items-center gap-2 hover:bg-red-500/10 text-red-500 border border-red-500/20 transition-all"
             >
-              <RotateCcw size={14} /> Kütüphaneyi Sıfırla
+              <RotateCcw size={14} /> {t('settings.reset')}
             </button>
           </div>
         </div>

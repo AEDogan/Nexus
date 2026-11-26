@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { NexusApp, ThemeConfig } from '../../types';
 import { Sparkles, X, Plus } from 'lucide-react';
+import { t } from '../../i18n';
 
 // Otomatik Uygulama Keşfi: Masaüstü ve Başlat menüsündeki YENİ kısayolları bulur.
 // İlk çalıştırmada mevcut kısayollar "görüldü" sayılır; sonra yalnız yeni eklenenler önerilir.
@@ -90,7 +91,7 @@ export const DiscoverBanner: React.FC<Props> = ({ enabled, apps, theme, onAdd })
       <div className="flex items-center gap-2">
         <Sparkles size={14} style={{ color: theme.accent }} />
         <button type="button" className="font-semibold flex-1 text-left" onClick={() => setExpanded(!expanded)}>
-          {found.length} yeni kısayol bulundu {expanded ? '' : '— göster'}
+          {t('discover.found', { n: found.length })} {expanded ? '' : t('discover.show')}
         </button>
         <button
           type="button"
@@ -99,9 +100,9 @@ export const DiscoverBanner: React.FC<Props> = ({ enabled, apps, theme, onAdd })
           style={{ background: theme.buttonPlay, color: '#fff' }}
           onClick={() => { onAdd(found); markSeen(found); }}
         >
-          Tümünü ekle
+          {t('discover.addAll')}
         </button>
-        <button type="button" title="Yoksay" className="p-1 opacity-60 hover:opacity-100" onClick={() => markSeen(found)}>
+        <button type="button" title={t('common.dismiss')} className="p-1 opacity-60 hover:opacity-100" onClick={() => markSeen(found)}>
           <X size={14} />
         </button>
       </div>
@@ -113,12 +114,12 @@ export const DiscoverBanner: React.FC<Props> = ({ enabled, apps, theme, onAdd })
               <button
                 type="button"
                 className="p-1 rounded-md hover:bg-teal-500/15"
-                title="Ekle"
+                title={t('common.add')}
                 onClick={() => { onAdd([s]); markSeen([s]); }}
               >
                 <Plus size={13} style={{ color: theme.accent }} />
               </button>
-              <button type="button" className="p-1 opacity-50 hover:opacity-100" title="Yoksay" onClick={() => markSeen([s])}>
+              <button type="button" className="p-1 opacity-50 hover:opacity-100" title={t('common.dismiss')} onClick={() => markSeen([s])}>
                 <X size={12} />
               </button>
             </div>

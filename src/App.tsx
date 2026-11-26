@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { NexusApp, ThemeId, ToastMessage, LayoutMode, SortMode } from './types';
 import { THEMES } from './data/themes';
-import { INITIAL_APPS, INITIAL_CATEGORIES } from './data/initialData';
+import { INITIAL_APPS, initialCategories, migrateCategories, CAT_ALL, CAT_FAVORITES, isSystemCategory, categoryLabel, fallbackCategory } from './data/initialData';
+import { adaptiveText, readableOn } from './data/contrast';
+import { useI18n, sysLocale } from './i18n';
 import { AppCard } from './components/cards/AppCard';
 import { AppIcon } from './components/cards/AppIcon';
 import { SettingsModal } from './components/modals/SettingsModal';
@@ -36,6 +38,7 @@ import {
 
 type AppWithRunTime = NexusApp & { lastRunTime?: number };
 
+// Eski sürümlerin kayıtlarında lastRun Türkçe göreli metin olabilir ('Az önce', '5 dk önce'); yalnız onları okumak için.
 const getLastRunTime = (app: NexusApp, now: number): number => {
   const timestamp = (app as AppWithRunTime).lastRunTime;
   if (typeof timestamp === 'number' && Number.isFinite(timestamp)) return timestamp;
@@ -56,6 +59,9 @@ const getLastRunTime = (app: NexusApp, now: number): number => {
 };
 
 export default function App() {
+  // Dil değişince tüm ekran yeniden çizilir (t() geçerli dili kullanır)
+  const { t } = useI18n();
+
   // --- THEME STATE ---
   const [themeId, setThemeId] = useState<ThemeId>(() => {
     return (localStorage.getItem('nexus_theme') as ThemeId) || 'neo-mint-glass';
@@ -188,12 +194,13 @@ export default function App() {
     const saved = localStorage.getItem('nexus_categories');
     if (saved) {
       try {
-        return JSON.parse(saved);
+        const migrated = migrateCategories(JSON.parse(saved));
+        if (migrated) return migrated;
       } catch (e) {
         console.error('Failed to parse saved categories', e);
       }
     }
-    return INITIAL_CATEGORIES;
+    return initialCategories();
   });
 
   useEffect(() => {
@@ -387,7 +394,6 @@ export default function App() {
   // --- SETTINGS TOGGLES ---
   const [autoStart, setAutoStart] = useState(() => localStorage.getItem('nexus_auto_start') === 'true');
   const [autoDiscover, setAutoDiscover] = useState(() => localStorage.getItem('nexus_auto_discover') !== 'false');
-  const [forceKill, setForceKill] = useState(() => localStorage.getItem('nexus_force_kill') === 'true');
 
   useEffect(() => { localStorage.setItem('nexus_auto_start', String(autoStart)); }, [autoStart]);
   // Windows'taki gerçek "başlangıçta çalıştır" durumunu oku (tepsi menüsüyle de değişebilir)
@@ -406,10 +412,9 @@ export default function App() {
     setAutoStart(Boolean(actual));
   };
   useEffect(() => { localStorage.setItem('nexus_auto_discover', String(autoDiscover)); }, [autoDiscover]);
-  useEffect(() => { localStorage.setItem('nexus_force_kill', String(forceKill)); }, [forceKill]);
 
   // --- UI STATES ---
-  const [activeCategory, setActiveCategory] = useState<string>('Tümü');
+  const [activeCategory, setActiveCategory] = useState<string>(CAT_ALL);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
   const [categoryContextMenu, setCategoryContextMenu] = useState<{
@@ -435,6 +440,8 @@ export default function App() {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
   const addToast = (title: string, message: string, type: 'info' | 'success' | 'warning' | 'error' = 'info') => {
+    // Kullanıcı kararı (26.11.2026): her tıklamada bilgi/başarı bildirimi gösterilmez; yalnız uyarı ve hatalar
+    if (type === 'info' || type === 'success') return;
     const id = `${Date.now()}-${Math.random()}`;
     setToasts((prev) => [...prev, { id, title, message, type }]);
     setTimeout(() => {
@@ -473,7 +480,7 @@ export default function App() {
     for (const ref of group.subApps || []) {
       const m =
         list.find((a) => a.id === ref) ||
-        list.find((a) => a.name.toLocaleLowerCase('tr') === String(ref).toLocaleLowerCase('tr'));
+        list.find((a) => a.name.toLocaleLowerCase('tr') === String(ref).toLocaleLowerCase('tr')); // eski kayıtlar (Türkçe büyük/küçük harf)
       if (m && m.type !== 'group' && m.id !== group.id) found.push(m);
       else missing.push(String(ref));
     }
@@ -488,7 +495,7 @@ export default function App() {
               ...item,
               path: updatedPath || item.path,
               status: running ? 'running' : item.status,
-              lastRun: 'Az önce',
+              lastRun: '',
               lastRunTime: Date.now(),
               runCount: (item.runCount || 0) + 1
             }
@@ -511,14 +518,14 @@ export default function App() {
         runAsAdmin: Boolean(app.runAsAdmin)
       });
       if (!res || res.success === false) {
-        addToast(`${app.name} başlatılamadı`, res?.error || 'Bilinmeyen hata', 'error');
+        addToast(t('toast.launchFailed', { name: app.name }), res?.error || t('common.unknownError'), 'error');
         return false;
       }
       markLaunched(app.id, res.tracked !== false, res.updatedPath || undefined);
       return true;
     } catch (err: any) {
       console.error('Launch failed via Electron', err);
-      addToast(`${app.name} başlatılamadı`, err?.message || 'Bilinmeyen hata', 'error');
+      addToast(t('toast.launchFailed', { name: app.name }), err?.message || t('common.unknownError'), 'error');
       return false;
     }
   };
@@ -530,11 +537,11 @@ export default function App() {
       if (app.type === 'group') {
         const { found, missing } = resolveGroupMembers(app, apps);
         if (found.length === 0) {
-          addToast('Çalışma grubu boş', 'Gruba kütüphanedeki uygulamalardan en az birini ekleyin.', 'error');
+          addToast(t('toast.groupEmpty.title'), t('toast.groupEmpty.msg'), 'error');
           return;
         }
         if (missing.length > 0) {
-          addToast('Bazı grup üyeleri bulunamadı', missing.join(', '), 'warning');
+          addToast(t('toast.groupMissing'), missing.join(', '), 'warning');
         }
         let started = 0;
         for (let i = 0; i < found.length; i++) {
@@ -552,12 +559,12 @@ export default function App() {
 
   const stopOne = async (app: NexusApp): Promise<boolean> => {
     if (!api?.stopApp) return false;
-    const res = await api.stopApp({ id: app.id, path: app.path, force: forceKill });
+    const res = await api.stopApp({ id: app.id, path: app.path });
     if (res?.success) {
       setApps((prev) => prev.map((item) => (item.id === app.id ? { ...item, status: 'idle' } : item)));
       return true;
     }
-    addToast(`${app.name} kapatılamadı`, res?.error || 'Bilinmeyen hata', 'error');
+    addToast(t('toast.stopFailed', { name: app.name }), res?.error || t('common.unknownError'), 'error');
     return false;
   };
 
@@ -566,7 +573,7 @@ export default function App() {
       const { found } = resolveGroupMembers(app, apps);
       let ok = false;
       for (const m of found) if (m.status === 'running' && (await stopOne(m))) ok = true;
-      if (!ok) addToast(`${app.name} kapatılamadı`, 'Gruptaki uygulamalardan hiçbiri çalışmıyor.', 'info');
+      if (!ok) addToast(t('toast.stopFailed', { name: app.name }), t('toast.groupNoneRunning'), 'info');
       setApps((prev) => prev.map((item) => (item.id === app.id ? { ...item, status: 'idle' } : item)));
       return ok;
     }
@@ -624,9 +631,7 @@ export default function App() {
 
   // Otomatik keşifte bulunan kısayolları kütüphaneye ekle (ikonlar sonra otomatik çıkarılır)
   const handleAddDiscovered = (items: DiscoveredShortcut[]) => {
-    const cat = activeCategory !== 'Tümü' && activeCategory !== 'Favoriler'
-      ? activeCategory
-      : (categories.find((c) => c !== 'Tümü' && c !== 'Favoriler') || 'Genel');
+    const cat = !isSystemCategory(activeCategory) ? activeCategory : fallbackCategory(categories);
     const existing = new Set(apps.map((a) => (a.path || '').toLowerCase()));
     const fresh = items.filter((i) => !existing.has(i.path.toLowerCase()));
     if (fresh.length === 0) return;
@@ -644,23 +649,23 @@ export default function App() {
       description: '',
       icon: i.name,
       favorite: false,
-      tags: ['Genel'],
-      lastRun: 'Henüz çalıştırılmadı',
+      tags: [t('tag.general')],
+      lastRun: '',
       runCount: 0,
       status: 'idle'
     }));
     setApps((prev) => [...newApps, ...prev]);
-    addToast('Kısayollar eklendi', `${newApps.length} kısayol "${cat}" kategorisine eklendi.`, 'success');
+    addToast(t('toast.discoverAdded.title'), t('toast.discoverAdded.msg', { n: newApps.length, cat }), 'success');
   };
 
   const handleOpenLocation = async (item: NexusApp) => {
     const target = item.path || item.workingDirectory;
     if (!target || !api?.openLocation) {
-      addToast('Konum açılamadı', 'Bu öğenin bir dosya yolu yok.', 'error');
+      addToast(t('toast.openLocFailed'), t('toast.noPath'), 'error');
       return;
     }
     const res = await api.openLocation(target);
-    if (!res?.success) addToast('Konum açılamadı', res?.error || 'Bilinmeyen hata', 'error');
+    if (!res?.success) addToast(t('toast.openLocFailed'), res?.error || t('common.unknownError'), 'error');
   };
 
   const handleToggleFavorite = (app: NexusApp) => {
@@ -670,15 +675,15 @@ export default function App() {
       )
     );
     addToast(
-      app.favorite ? 'Favorilerden Çıkarıldı' : 'Favorilere Eklendi',
-      `${app.name} favori durumu güncellendi.`,
+      app.favorite ? t('toast.favRemoved') : t('toast.favAdded'),
+      t('toast.favUpdated', { name: app.name }),
       'info'
     );
   };
 
   const handleRemoveApp = (app: NexusApp) => {
     setApps((prev) => prev.filter((item) => item.id !== app.id));
-    addToast('Kütüphaneden Kaldırıldı', `${app.name} listeden silindi.`, 'warning');
+    addToast(t('toast.removed.title'), t('toast.removed.msg', { name: app.name }), 'warning');
   };
 
   const handleSaveApp = (appData: Partial<NexusApp>) => {
@@ -688,15 +693,13 @@ export default function App() {
           item.id === appData.id ? ({ ...item, ...appData } as NexusApp) : item
         )
       );
-      addToast('Uygulama Güncellendi', `${appData.name} detayları kaydedildi.`, 'success');
+      addToast(t('toast.appUpdated.title'), t('toast.appUpdated.msg', { name: appData.name || '' }), 'success');
     } else {
-      const fallbackCat = activeCategory !== 'Tümü' && activeCategory !== 'Favoriler'
-        ? activeCategory
-        : (categories.find((c) => c !== 'Tümü' && c !== 'Favoriler') || 'Genel');
+      const fallbackCat = !isSystemCategory(activeCategory) ? activeCategory : fallbackCategory(categories);
 
       const newApp: NexusApp = {
         id: `app-${Date.now()}`,
-        name: appData.name || 'Yeni Uygulama',
+        name: appData.name || t('app.newName'),
         category: appData.category || fallbackCat,
         type: appData.type || 'exe',
         path: appData.path || '',
@@ -708,13 +711,13 @@ export default function App() {
         icon: appData.icon || (appData.type === 'project' ? 'Folder' : (appData.name || 'AppWindow')),
         iconDataUrl: appData.iconDataUrl,
         favorite: false,
-        tags: appData.tags || ['Genel'],
-        lastRun: 'Henüz çalıştırılmadı',
+        tags: appData.tags || [t('tag.general')],
+        lastRun: '',
         runCount: 0,
         status: 'idle'
       };
       setApps((prev) => [newApp, ...prev]);
-      addToast('Uygulama Eklendi', `${newApp.name} kütüphaneye eklendi.`, 'success');
+      addToast(t('toast.appAdded.title'), t('toast.appAdded.msg', { name: newApp.name }), 'success');
     }
   };
 
@@ -722,10 +725,10 @@ export default function App() {
     if (!categories.includes(catName)) {
       setCategories((prev) => [...prev, catName]);
       setActiveCategory(catName);
-      addToast('Kategori Eklendi', `"${catName}" kategorisi oluşturuldu.`, 'success');
+      addToast(t('toast.catAdded.title'), t('toast.catAdded.msg', { cat: catName }), 'success');
     } else {
       setActiveCategory(catName);
-      addToast('Kategori Mevcut', `"${catName}" zaten mevcut.`, 'info');
+      addToast(t('toast.catExists.title'), t('toast.catExists.msg', { cat: categoryLabel(catName) }), 'info');
     }
   };
 
@@ -733,7 +736,7 @@ export default function App() {
     if (!newName.trim() || oldName === newName) return;
     const trimmed = newName.trim();
     if (categories.includes(trimmed)) {
-      addToast('Kategori Mevcut', `"${trimmed}" adında bir kategori zaten var.`, 'error');
+      addToast(t('toast.catExists.title'), t('toast.catExists.msg2', { cat: trimmed }), 'error');
       return;
     }
     setCategories((prev) => prev.map((c) => (c === oldName ? trimmed : c)));
@@ -743,30 +746,30 @@ export default function App() {
     if (activeCategory === oldName) {
       setActiveCategory(trimmed);
     }
-    addToast('Kategori Güncellendi', `"${oldName}" grubu "${trimmed}" olarak yeniden adlandırıldı.`, 'success');
+    addToast(t('toast.catRenamed.title'), t('toast.catRenamed.msg', { old: oldName, new: trimmed }), 'success');
   };
 
   const handleDeleteCategory = (catName: string) => {
-    if (catName === 'Tümü' || catName === 'Favoriler') {
-      addToast('Silinemez', 'Sistem kategorileri kaldırılamaz.', 'error');
+    if (isSystemCategory(catName)) {
+      addToast(t('toast.cantDelete.title'), t('toast.cantDelete.msg'), 'error');
       return;
     }
     setCategories((prev) => prev.filter((c) => c !== catName));
-    const fallbackCategory = categories.find((c) => c !== catName && c !== 'Tümü' && c !== 'Favoriler') || 'Genel';
+    const fallbackCat = fallbackCategory(categories, catName);
     setApps((prev) =>
-      prev.map((app) => (app.category === catName ? { ...app, category: fallbackCategory } : app))
+      prev.map((app) => (app.category === catName ? { ...app, category: fallbackCat } : app))
     );
     if (activeCategory === catName) {
-      setActiveCategory('Tümü');
+      setActiveCategory(CAT_ALL);
     }
-    addToast('Kategori Kaldırıldı', `"${catName}" grubu kaldırıldı. Uygulamaları "${fallbackCategory}" grubuna taşındı.`, 'info');
+    addToast(t('toast.catDeleted.title'), t('toast.catDeleted.msg', { cat: catName, fb: fallbackCat }), 'info');
   };
 
   const handleResetLibrary = () => {
     setApps(INITIAL_APPS);
-    setCategories(INITIAL_CATEGORIES);
+    setCategories(initialCategories());
     setSortMode('custom');
-    addToast('Kütüphane Sıfırlandı', 'Varsayılan veri seti başarıyla geri yüklendi.', 'info');
+    addToast(t('toast.reset.title'), t('toast.reset.msg'), 'info');
   };
 
   // --- DRAG & DROP HANDLERS ---
@@ -855,24 +858,24 @@ export default function App() {
       return;
     }
 
-    if (targetCat === 'Favoriler') {
+    if (targetCat === CAT_FAVORITES) {
       if (appToMove.favorite) {
-        addToast('Bilgi', `"${appToMove.name}" zaten favorilerde.`, 'info');
+        addToast(t('common.info'), t('toast.alreadyFav', { name: appToMove.name }), 'info');
       } else {
         setApps((prev) =>
           prev.map((a) => (a.id === draggedId ? { ...a, favorite: true } : a))
         );
-        addToast('Favorilere Eklendi', `"${appToMove.name}" favorilere eklendi.`, 'success');
+        addToast(t('toast.favAdded'), t('toast.favAddedMsg', { name: appToMove.name }), 'success');
       }
-    } else if (targetCat === 'Tümü') {
-      addToast('Bilgi', `"${appToMove.name}" zaten tüm uygulamalar listesinde bulunuyor.`, 'info');
+    } else if (targetCat === CAT_ALL) {
+      addToast(t('common.info'), t('toast.alreadyAll', { name: appToMove.name }), 'info');
     } else if (appToMove.category === targetCat) {
-      addToast('Zaten Bu Grupta', `"${appToMove.name}" zaten "${targetCat}" grubunda.`, 'info');
+      addToast(t('toast.alreadyInGroup.title'), t('toast.alreadyInGroup.msg', { name: appToMove.name, cat: targetCat }), 'info');
     } else {
       setApps((prev) =>
         prev.map((a) => (a.id === draggedId ? { ...a, category: targetCat } : a))
       );
-      addToast('Kategori Değiştirildi', `"${appToMove.name}" -> "${targetCat}" grubuna taşındı.`, 'success');
+      addToast(t('toast.moved.title'), t('toast.moved.msg', { name: appToMove.name, cat: targetCat }), 'success');
     }
 
     setDragOverCat(null);
@@ -881,11 +884,9 @@ export default function App() {
 
   // Handle external files (shortcuts, exes, scripts) dropped from Windows Explorer / Desktop
   const handleDropFiles = async (files: FileList | File[], targetCat?: string) => {
-    const destinationCat = (targetCat && targetCat !== 'Tümü' && targetCat !== 'Favoriler')
+    const destinationCat = (targetCat && !isSystemCategory(targetCat))
       ? targetCat
-      : (activeCategory !== 'Tümü' && activeCategory !== 'Favoriler'
-          ? activeCategory
-          : (categories.find((c) => c !== 'Tümü' && c !== 'Favoriler') || 'Genel'));
+      : (!isSystemCategory(activeCategory) ? activeCategory : fallbackCategory(categories));
 
     const fileList = Array.from(files);
     if (fileList.length === 0) return;
@@ -905,7 +906,7 @@ export default function App() {
         filePath = (file as any).path || file.name || '';
       }
 
-      let fileName = file.name ? file.name.replace(/\.[^/.]+$/, '') : 'Yeni Kısayol';
+      let fileName = file.name ? file.name.replace(/\.[^/.]+$/, '') : t('drop.newShortcut');
       let detectedType: NexusApp['type'] = 'exe';
       let iconDataUrl: string | undefined = undefined;
 
@@ -945,12 +946,12 @@ export default function App() {
         workingDirectory: '',
         runAsAdmin: false,
         version: '1.0.0',
-        description: `Sürükle-bırak ile eklendi: ${fileName}`,
+        description: t('drop.desc', { name: fileName }),
         icon: detectedType === 'project' ? 'Folder' : (fileName || 'AppWindow'),
         iconDataUrl,
         favorite: false,
-        tags: ['Masaüstü', destinationCat],
-        lastRun: 'Henüz çalıştırılmadı',
+        tags: [t('tag.desktop'), destinationCat],
+        lastRun: '',
         runCount: 0,
         status: 'idle'
       };
@@ -961,9 +962,9 @@ export default function App() {
     if (newApps.length > 0) {
       setApps((prev) => [...newApps, ...prev]);
       if (newApps.length === 1) {
-        addToast('Kısayol Eklendi', `"${newApps[0].name}" doğrudan "${destinationCat}" kategorisine eklendi.`, 'success');
+        addToast(t('toast.shortcutAdded.title'), t('toast.shortcutAdded.msg', { name: newApps[0].name, cat: destinationCat }), 'success');
       } else {
-        addToast('Kısayollar Eklendi', `${newApps.length} adet kısayol "${destinationCat}" kategorisine eklendi.`, 'success');
+        addToast(t('toast.shortcutsAdded.title'), t('toast.shortcutsAdded.msg', { n: newApps.length, cat: destinationCat }), 'success');
       }
     }
   };
@@ -1031,8 +1032,8 @@ export default function App() {
 
       if (!matchesSearch) return false;
 
-      if (activeCategory === 'Tümü') return true;
-      if (activeCategory === 'Favoriler') return app.favorite;
+      if (activeCategory === CAT_ALL) return true;
+      if (activeCategory === CAT_FAVORITES) return app.favorite;
       return app.category === activeCategory;
     });
   }, [apps, activeCategory, searchQuery]);
@@ -1042,9 +1043,9 @@ export default function App() {
     const list = [...filteredApps];
     switch (sortMode) {
       case 'name-asc':
-        return list.sort((a, b) => a.name.localeCompare(b.name, 'tr'));
+        return list.sort((a, b) => a.name.localeCompare(b.name, sysLocale()));
       case 'name-desc':
-        return list.sort((a, b) => b.name.localeCompare(a.name, 'tr'));
+        return list.sort((a, b) => b.name.localeCompare(a.name, sysLocale()));
       case 'most-used':
         return list.sort((a, b) => (b.runCount || 0) - (a.runCount || 0));
       case 'recently-used':
@@ -1100,20 +1101,19 @@ export default function App() {
   const isFloating = layoutMode === 'floating-widget';
 
   const sortOptions = [
-    { id: 'custom', label: 'Özel (Sürükle-Bırak)', icon: Move },
-    { id: 'name-asc', label: 'A-Z (Alfabetik)', icon: ArrowDownAZ },
-    { id: 'name-desc', label: 'Z-A (Ters Alfabetik)', icon: ArrowUpZA },
-    { id: 'most-used', label: 'En Çok Çalıştırılan', icon: Flame },
-    { id: 'recently-used', label: 'Son Çalıştırılan', icon: History }
+    { id: 'custom', label: t('sort.custom'), icon: Move },
+    { id: 'name-asc', label: t('sort.nameAsc'), icon: ArrowDownAZ },
+    { id: 'name-desc', label: t('sort.nameDesc'), icon: ArrowUpZA },
+    { id: 'most-used', label: t('sort.mostUsed'), icon: Flame },
+    { id: 'recently-used', label: t('sort.recent'), icon: History }
   ] as const;
 
-  const adaptiveTextColor = wallpaperIsDark
-    ? (currentTheme.textLuminous || (currentTheme.isLight ? '#f8fafc' : currentTheme.textPrimary))
-    : currentTheme.textPrimary;
-
-  const adaptiveTextShadow = wallpaperIsDark
-    ? '0 1px 2px rgba(0, 0, 0, 0.85), 0 0 1px rgba(0, 0, 0, 0.95)'
-    : '0 1px 1px rgba(255, 255, 255, 0.85)';
+  // Yazı rengi gerçek zemine göre: tema zemini + saydamlık + duvar kağıdı (açık temada koyu duvar kağıdı vb.)
+  const adaptive = adaptiveText(currentTheme, computedBg, wallpaperIsDark);
+  const adaptiveTextColor = adaptive.color;
+  const adaptiveTextShadow = adaptive.shadow;
+  // Vurgu rengi zeminli (seçili) öğelerde okunur yazı (Carbon Matrix'te vurgu açık gri)
+  const onAccent = readableOn(currentTheme.accent);
 
   return (
     <div
@@ -1156,18 +1156,18 @@ export default function App() {
               className="w-16 h-16 rounded-2xl flex items-center justify-center mb-4 shadow-lg animate-bounce"
               style={{
                 backgroundColor: currentTheme.accent,
-                color: '#ffffff'
+                color: onAccent
               }}
             >
               <DownloadCloud size={32} />
             </div>
             <h3 className="text-base font-bold mb-1" style={{ color: currentTheme.textPrimary }}>
-              Kısayolu Buraya Bırakın
+              {t('drop.title')}
             </h3>
             <p className="text-xs font-medium" style={{ color: currentTheme.textSecondary }}>
-              Otomatik olarak <span className="font-bold underline" style={{ color: currentTheme.accent }}>
-                "{activeCategory !== 'Tümü' && activeCategory !== 'Favoriler' ? activeCategory : (categories.find((c) => c !== 'Tümü' && c !== 'Favoriler') || 'Genel')}"
-              </span> grubuna eklenecek
+              {t('drop.before')}<span className="font-bold underline" style={{ color: currentTheme.accent }}>
+                "{!isSystemCategory(activeCategory) ? activeCategory : fallbackCategory(categories)}"
+              </span>{t('drop.after')}
             </p>
           </div>
         </div>
@@ -1196,7 +1196,7 @@ export default function App() {
         </div>
 
         {/* MIDDLE DRAG HANDLE REGION */}
-        <div className="flex-1 h-7 cursor-grab active:cursor-grabbing mx-2" title="Pencereyi Taşımak İçin Sürükleyin" />
+        <div className="flex-1 h-7 cursor-grab active:cursor-grabbing mx-2" title={t('header.dragHint')} />
 
         {/* RIGHT ACTIONS & WINDOW CONTROLS */}
         <div className="no-drag flex items-center gap-1 shrink-0">
@@ -1213,7 +1213,7 @@ export default function App() {
               color: currentTheme.textPrimary,
               backdropFilter: currentTheme.glassBackdrop
             }}
-            title="Yeni Uygulama Ekle"
+            title={t('header.addApp')}
           >
             <Plus size={14} />
           </button>
@@ -1228,7 +1228,7 @@ export default function App() {
               color: currentTheme.textPrimary,
               backdropFilter: currentTheme.glassBackdrop
             }}
-            title="Ayarlar & Temalar"
+            title={t('header.settings')}
           >
             <Settings size={14} />
           </button>
@@ -1239,7 +1239,7 @@ export default function App() {
             data-testid="window-minimize-btn"
             onClick={handleMinimize}
             className="p-1.5 rounded-lg opacity-60 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/10 transition-all"
-            title="Küçült"
+            title={t('common.minimize')}
           >
             <Minus size={13} />
           </button>
@@ -1247,7 +1247,7 @@ export default function App() {
             data-testid="window-close-btn"
             onClick={handleClose}
             className="p-1.5 rounded-lg opacity-60 hover:opacity-100 hover:bg-red-500/10 hover:text-red-500 transition-all"
-            title="Kapat"
+            title={t('common.close')}
           >
             <X size={13} />
           </button>
@@ -1262,7 +1262,7 @@ export default function App() {
         <input
           data-testid="search-input"
           type="text"
-          placeholder="Gör ➔ Bul ➔ Başlat..."
+          placeholder={t('search.placeholder')}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           className="w-full text-xs rounded-full py-1.5 pl-8 pr-7 border transition-all focus:outline-none focus:ring-2 focus:ring-teal-500/30 font-medium placeholder:text-slate-500 dark:placeholder:text-slate-400"
@@ -1301,7 +1301,7 @@ export default function App() {
               borderColor: currentTheme.cardBorder,
               color: currentTheme.textPrimary
             }}
-            title="Sola Kaydır"
+            title={t('scroll.left')}
           >
             <ChevronLeft size={14} className="stroke-[2.2]" />
           </button>
@@ -1324,7 +1324,8 @@ export default function App() {
         >
           {categories.map((cat) => {
             const isActive = activeCategory === cat;
-            const isSystem = cat === 'Tümü' || cat === 'Favoriler';
+            const isSystem = isSystemCategory(cat);
+            const label = categoryLabel(cat);
             const isDragTarget = dragOverCat === cat;
             return (
               <button
@@ -1376,16 +1377,16 @@ export default function App() {
                       ? currentTheme.accent 
                       : (currentTheme.isLight ? 'rgba(255, 255, 255, 0.70)' : 'rgba(15, 23, 42, 0.70)'),
                   borderColor: isDragTarget ? '#2dd4bf' : (isActive ? currentTheme.accent : currentTheme.cardBorder),
-                  color: isDragTarget || isActive ? '#ffffff' : currentTheme.textPrimary,
+                  color: isDragTarget ? '#ffffff' : isActive ? onAccent : currentTheme.textPrimary,
                   backdropFilter: 'blur(12px)',
                   WebkitBackdropFilter: 'blur(12px)',
                   boxShadow: isDragTarget
                     ? '0 0 15px rgba(45, 212, 191, 0.6)'
                     : (isActive ? `0 2px 12px -2px ${currentTheme.accent}` : '0 1px 4px rgba(0,0,0,0.06)')
                 }}
-                title={isSystem ? `${cat} (Sistem Grubu)` : `${cat} (Sürükleyip buraya bırakarak taşıyabilirsiniz. Silmek/düzenlemek için sağ tıklayın)`}
+                title={isSystem ? t('cat.systemGroup', { cat: label }) : t('cat.tabHint', { cat: label })}
               >
-                {cat}
+                {label}
               </button>
             );
           })}
@@ -1407,9 +1408,9 @@ export default function App() {
               backdropFilter: 'blur(12px)',
               WebkitBackdropFilter: 'blur(12px)'
             }}
-            title="Grupları & Kategorileri Yönet (Ekle, Yeniden Adlandır, Sil)"
+            title={t('cat.manageBtnTitle')}
           >
-            <FolderPlus size={13} /> + Kategori / Yönet
+            <FolderPlus size={13} /> {t('cat.manageBtn')}
           </button>
         </div>
 
@@ -1425,7 +1426,7 @@ export default function App() {
               borderColor: currentTheme.accent,
               color: currentTheme.accent
             }}
-            title="Sağa Kaydır"
+            title={t('scroll.right')}
           >
             <ChevronRight size={14} className="stroke-[2.2]" />
           </button>
@@ -1445,13 +1446,13 @@ export default function App() {
                 ? currentTheme.accent 
                 : (currentTheme.isLight ? 'rgba(255, 255, 255, 0.70)' : 'rgba(15, 23, 42, 0.70)'),
               borderColor: isSortMenuOpen ? currentTheme.accent : currentTheme.cardBorder,
-              color: isSortMenuOpen ? '#ffffff' : currentTheme.textPrimary,
+              color: isSortMenuOpen ? onAccent : currentTheme.textPrimary,
               backdropFilter: 'blur(12px)',
               WebkitBackdropFilter: 'blur(12px)'
             }}
-            title="Sıralama ve Filtreleme Seçenekleri"
+            title={t('sort.title')}
           >
-            <ArrowUpDown size={13} className="stroke-[2.2]" style={{ color: isSortMenuOpen ? '#ffffff' : currentTheme.accent }} />
+            <ArrowUpDown size={13} className="stroke-[2.2]" style={{ color: isSortMenuOpen ? onAccent : currentTheme.accent }} />
           </button>
 
           {isSortMenuOpen && (
@@ -1467,7 +1468,7 @@ export default function App() {
               onClick={(e) => e.stopPropagation()}
             >
               <div className="text-[10px] uppercase font-bold tracking-wider px-2 py-1 opacity-50" style={{ color: currentTheme.textSecondary }}>
-                Sıralama Modu
+                {t('sort.mode')}
               </div>
               {sortOptions.map((opt) => {
                 const IconComponent = opt.icon;
@@ -1479,7 +1480,7 @@ export default function App() {
                     onClick={() => {
                       setSortMode(opt.id as SortMode);
                       setIsSortMenuOpen(false);
-                      addToast('Sıralama Değiştirildi', `${opt.label} uygulandı.`, 'info');
+                      addToast(t('toast.sortChanged.title'), t('toast.sortChanged.msg', { label: opt.label }), 'info');
                     }}
                     className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl text-xs transition-colors text-left font-medium"
                     style={{
@@ -1522,17 +1523,17 @@ export default function App() {
               }}
             >
               <span className="text-xs font-bold uppercase tracking-wider truncate" style={{ color: currentTheme.accent }}>
-                {categoryContextMenu.category}
+                {categoryLabel(categoryContextMenu.category)}
               </span>
-              {(categoryContextMenu.category === 'Tümü' || categoryContextMenu.category === 'Favoriler') && (
+              {isSystemCategory(categoryContextMenu.category) && (
                 <span className="text-[10px] opacity-50 flex items-center gap-1 font-mono">
-                  <Lock size={10} /> Sistem
+                  <Lock size={10} /> {t('cat.system')}
                 </span>
               )}
             </div>
 
             <div className="py-1">
-              {categoryContextMenu.category !== 'Tümü' && categoryContextMenu.category !== 'Favoriler' ? (
+              {!isSystemCategory(categoryContextMenu.category) ? (
                 <>
                   <button
                     type="button"
@@ -1545,7 +1546,7 @@ export default function App() {
                     className="w-full px-3.5 py-2 text-xs font-semibold text-left flex items-center gap-2 text-red-500 hover:bg-red-500/10 transition-colors"
                   >
                     <Trash2 size={13} className="text-red-500" />
-                    <span>Kategoriyi Sil</span>
+                    <span>{t('cat.delete')}</span>
                   </button>
                   <button
                     type="button"
@@ -1558,7 +1559,7 @@ export default function App() {
                     style={{ color: currentTheme.textPrimary }}
                   >
                     <Edit3 size={13} />
-                    <span>Düzenle / Yeniden Adlandır</span>
+                    <span>{t('cat.editRename')}</span>
                   </button>
                 </>
               ) : null}
@@ -1573,7 +1574,7 @@ export default function App() {
                 style={{ color: currentTheme.textPrimary }}
               >
                 <FolderPlus size={13} />
-                <span>Kategorileri Yönet...</span>
+                <span>{t('cat.manageMenu')}</span>
               </button>
             </div>
           </div>
@@ -1595,7 +1596,7 @@ export default function App() {
             data-testid="recent-apps-toggle"
             onClick={toggleRecentOpen}
             className="flex items-center justify-between px-3.5 py-2 cursor-pointer hover:bg-black/5 dark:hover:bg-white/5 transition-colors select-none"
-            title={isRecentOpen ? 'Son Kullanılanları Gizle' : 'Son Kullanılanları Göster'}
+            title={isRecentOpen ? t('recent.hide') : t('recent.show')}
           >
             <div className="flex items-center gap-2">
               <Clock size={13} style={{ color: currentTheme.accent }} />
@@ -1606,7 +1607,7 @@ export default function App() {
                   textShadow: adaptiveTextShadow
                 }}
               >
-                Son Kullanılanlar
+                {t('recent.title')}
               </span>
               <span
                 className="text-[9px] font-mono px-1.5 py-0.5 rounded-full font-semibold"
@@ -1639,8 +1640,8 @@ export default function App() {
             >
               {recentApps.map((app) => {
                 const formattedTime = app.lastRunTime 
-                  ? new Date(app.lastRunTime).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
-                  : 'Çalıştırıldı';
+                  ? new Date(app.lastRunTime).toLocaleString(sysLocale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+                  : t('recent.launched');
 
                 return (
                   <div
@@ -1648,7 +1649,7 @@ export default function App() {
                     data-testid={`recent-item-${app.id}`}
                     onClick={() => handleLaunch(app)}
                     className="flex flex-col items-center gap-1.5 p-1.5 rounded-2xl cursor-pointer hover:bg-teal-500/10 active:scale-95 transition-all duration-150 group shrink-0 w-16"
-                    title={`${app.name} (Son: ${formattedTime})`}
+                    title={t('recent.itemTitle', { name: app.name, time: formattedTime })}
                   >
                     <div
                       className="w-9 h-9 flex items-center justify-center shrink-0 drop-shadow-sm group-hover:scale-110 group-active:scale-90 transition-transform duration-150"
@@ -1694,12 +1695,12 @@ export default function App() {
               <Search size={18} style={{ color: currentTheme.accent }} />
             </div>
             <h3 className="text-xs font-semibold mb-1">
-              {searchQuery ? 'Eşleşen Öğe Bulunamadı' : 'Kütüphane Boş'}
+              {searchQuery ? t('empty.noMatch') : t('empty.library')}
             </h3>
             <p className="text-[11px] max-w-xs mb-3" style={{ color: currentTheme.textSecondary }}>
               {searchQuery
-                ? `"${searchQuery}" aramanız için kütüphanede kayıt yok.`
-                : 'Henüz uygulama veya kısayol eklenmedi. Masaüstünden veya klasörden sürükleyip bırakabilir ya da "Ekle" butonuyla ekleyebilirsiniz.'}
+                ? t('empty.noMatchMsg', { q: searchQuery })
+                : t('empty.libraryMsg')}
             </p>
             <button
               data-testid="empty-add-btn"
@@ -1713,7 +1714,7 @@ export default function App() {
                 color: '#ffffff'
               }}
             >
-              <Plus size={13} /> Yeni Bir Tane Ekle
+              <Plus size={13} /> {t('empty.addBtn')}
             </button>
           </div>
         ) : (
@@ -1768,7 +1769,7 @@ export default function App() {
         currentTheme={currentTheme}
         onSelectTheme={(id) => {
           setThemeId(id);
-          addToast('Tema Uygulandı', `${THEMES[id].name} teması başarıyla aktifleştirildi.`, 'success');
+          addToast(t('toast.themeApplied.title'), t('toast.themeApplied.msg', { name: THEMES[id].name }), 'success');
         }}
         glassOpacity={glassOpacity}
         onGlassOpacityChange={setGlassOpacity}
@@ -1778,8 +1779,6 @@ export default function App() {
         onToggleAutoStart={toggleAutoStart}
         autoDiscover={autoDiscover}
         onToggleAutoDiscover={() => setAutoDiscover(!autoDiscover)}
-        forceKill={forceKill}
-        onToggleForceKill={() => setForceKill(!forceKill)}
         onResetLibrary={handleResetLibrary}
       />
 

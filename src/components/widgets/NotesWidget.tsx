@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { WidgetBodyProps } from './WidgetPanel';
+import { t } from '../../i18n';
 
 // Not yalnız bu bilgisayarda (localStorage) saklanır.
 export const NotesWidget: React.FC<WidgetBodyProps> = ({ size, theme, data, setData }) => {
@@ -23,7 +24,7 @@ export const NotesWidget: React.FC<WidgetBodyProps> = ({ size, theme, data, setD
       value={text}
       onChange={(e) => setText(e.target.value)}
       onBlur={() => setData({ text })}
-      placeholder="Not yazın…"
+      placeholder={t('notes.placeholder')}
       spellCheck={false}
       className={`w-full resize-none bg-transparent text-xs leading-relaxed focus:outline-none custom-scrollbar ${size === 'small' ? 'h-16' : size === 'wide' ? 'h-24' : 'h-48'}`}
       style={{ color: theme.textPrimary }}

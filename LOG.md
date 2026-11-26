@@ -131,3 +131,28 @@ Geçici test/deneme dosyaları `work/` altında (git'e girmez).
 ## 26 Kasım 2026
 - NEX-017 (kullanıcı onayıyla): `store/store_listing_en.md` eklendi (Store listings İngilizce metinleri). Kod değişikliği yok.
 - Ekran görüntüleri üretimi durduruldu: arayüz metinleri Türkçe; dil kararı kullanıcıda.
+- Kullanıcı kararı: önce İngilizce arayüz, sonra İngilizce ekran görüntüleri. Tarih/saat Windows sistem saati ve bölge biçimiyle; ilk açılışta Windows dili NEXUS'ta varsa o, yoksa İngilizce.
+- NEX-014 1. adım (EN + TR) kum havuzunda başladı: `src/i18n/`, sistem kategorisi kimlikleri ve veri taşıma, arayüz metinlerinin anahtara taşınması. Projeye henüz yazılmadı (commit bekleniyor).
+- Kullanıcı birikmiş değişiklikleri commit etti (00:41, NEX-012 kapandı).
+- NEX-014 1. adım projeye yazıldı (00:50, kullanıcı onayıyla; commit edilmedi, derlenip denenmedi): `src/i18n/`, `electron/i18n.cjs`, arayüz/ana süreç metinleri anahtara taşındı, Ayarlar'a dil seçimi, sistem kategorisi kimlikleri + eski kayıt taşıma, tarih/saat/sayı Windows bölge biçimi, takvimde haftanın ilk günü Windows'a göre. Kum havuzu: tsc 0 hata, vitest 41/41, vite build geçti.
+- NEX-017: `store/screenshots/` 6 İngilizce ekran görüntüsü + README. Görülen tema sorunları (açık tema okunurluğu, Carbon seçili sekme) değiştirilmedi.
+- Kullanıcı isteğiyle iş bu noktada bırakıldı (kota).
+
+
+## 26.11.2026 (2) — Çalıştırıcı, tema okunabilirliği, 6 dil, ayar sadeleştirme, paketleme + kod karartma
+- Çalıştırıcı: `work/runner/CALISTIRICI.cmd` (kullanıcı açar) → `runner.ps1`, `inbox/X.ps1` + `X.go` işlerini sırayla çalıştırır, çıktı `outbox/X.log`. Claude bilgisayarda derleme/test/paketlemeyi bununla yapar. Yedekler `work/yedek/<tarih>-*`.
+- Kısayol (`OneDrive\Masaüstü\kısayollar\AI tech\NEXUS.lnk`) doğruydu (`NEXUS.exe "C:\Projeler\nexus"`); eski görünme sebebi `dist/` derlenmemişti. `NEXUS.exe` tek başına açılınca Electron boş sayfası gelir (normal).
+- Tema: yazı rengi gerçek zemine göre (`src/data/contrast.ts`): açık temada kart saydamlığı + duvar kağıdı; koyu temada yazı hep açık (kullanıcı: koyu temada siyah yazı olmaz). Vurgu renkli seçili öğelerde okunur yazı (`readableOn`; Carbon Matrix beyaz-üstüne-beyaz giderildi). Test `contrast.test.ts`.
+- Dil: DE, zh-CN, pt-BR, ja eklendi (`src/i18n/*.ts`, `electron/i18n.cjs`); 6 dil tam. Türkçe tema metinlerinden üçüncü taraf adları çıkarıldı (Tester Tracker, ChatGPT, Vercel).
+- Ayarlar (kullanıcı kararı): "Aktif: …" etiketi ve tema kartlarındaki kısa kategori etiketi kaldırıldı; tema listesi açılır-kapanır (varsayılan kapalı), kartlar küçüldü; bilgi/başarı bildirimleri gösterilmez (uyarı/hata kalır); "Zorla kapatma" ayarı kaldırıldı → Kapat önce normal istek, program isteği alamıyorsa kendiliğinden /F.
+- Store (MSIX): `process.windowsStore` iken başlangıçta çalıştırma Windows StartupTask (`NexusStartup`, varsayılan kapalı; `build/appx-extensions.xml`); uygulamadaki düğme Windows "Başlangıç uygulamaları" sayfasını açar, durum StartupTask kaydından okunur.
+- Paketleme: `scripts/pack.cjs` (derle → `work/pack/app` → `javascript-obfuscator` ile yalnız paket kopyası karartılır: `electron/*.cjs`, `dist/assets/index-*.js`; kaynak değişmez → electron-builder). `build/` (buildResources; appx görselleri, `license_en.txt` ← `scripts/build_license.py`, `store-identity.json`). Electron fuses açık (runAsNode kapalı, asar bütünlük denetimi). NSIS: İngilizce sözleşme sayfası (Kullanım Koşulları + Gizlilik), 6 dilli kurulum.
+- Doğrulama: Windows'ta `npm run build`, vitest 46/46, oxlint 0 hata; NSIS paketi üretildi, karartılmış `win-unpacked` ayrı userData ile açıldı (4 süreç, çökme yok). Kum havuzunda karartılmış arayüz 6 dilde konsol hatasız çizildi.
+
+## 26.11.2026 (3) — Store gönderimi hazırlığı (NEX-004, NEX-017)
+- Kullanıcı arayüzü onayladı ("beğendim"). Commit + push açık onay bekliyor (otomatik izin vermedi; komut `work/runner/inbox/011_commit.ps1` hazır, çalıştırılmadı).
+- Partner Center (Chrome, Claude sekmesi): ürün `9P322GQP0JXC`; kimlik `DoganSoftware.NexusYourDesktopHub` (tahmin "NEXUS..." yanlıştı), görünen ad "Nexus: Your Desktop Hub". `build/store-identity.json` düzeltildi, MSIX yeniden üretildi; paket içi manifest doğrulandı.
+- Durum: Fiyat, Özellikler, Yaş derecelendirmesi tamam; Paket, Store listings, Gönderim seçenekleri eksik. Store listing dilleri paket yüklenince açılıyor.
+- `store/screenshots/05_themes.png` yeni Ayarlar ekranıyla yenilendi (eskisi `work/yedek/20261126-1405-ekran/`).
+- Paket 164 MB; tarayıcı aracı en fazla 3,8 MB yükleyebildiği için kullanıcı sürükleyip bırakıyor (ilk deneme kesildi, ikinci başladı).
+- README: 6 dil ve `npm run pack` eklendi.

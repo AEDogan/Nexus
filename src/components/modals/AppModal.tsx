@@ -14,6 +14,8 @@ import {
   Layers,
   Check
 } from 'lucide-react';
+import { t } from '../../i18n';
+import { isSystemCategory, categoryLabel, fallbackCategory } from '../../data/initialData';
 
 interface AppModalProps {
   isOpen: boolean;
@@ -46,10 +48,10 @@ export const AppModal: React.FC<AppModalProps> = ({
 
   const resolveTargetCategory = React.useCallback(() => {
     if (initialApp?.category) return initialApp.category;
-    if (defaultCategory && defaultCategory !== 'Tümü' && defaultCategory !== 'Favoriler') {
+    if (defaultCategory && !isSystemCategory(defaultCategory)) {
       return defaultCategory;
     }
-    return categories.find((c) => c !== 'Tümü' && c !== 'Favoriler') || 'Genel';
+    return fallbackCategory(categories);
   }, [initialApp, defaultCategory, categories]);
 
   const [name, setName] = useState('');
@@ -285,10 +287,10 @@ export const AppModal: React.FC<AppModalProps> = ({
             </div>
             <div>
               <h2 className="text-sm font-bold tracking-wide" style={{ color: theme.textPrimary }}>
-                {isEditing ? 'Uygulamayı Düzenle' : 'Kütüphaneye Kısayol Ekle'}
+                {isEditing ? t('appModal.editTitle') : t('appModal.addTitle')}
               </h2>
               <p className="text-[11px] font-medium" style={{ color: theme.textSecondary }}>
-                {isEditing ? 'Uygulama ayrıntılarını güncelleyin.' : `"${category}" grubuna eklenecek kısayolu seçin.`}
+                {isEditing ? t('appModal.editSub') : t('appModal.addSub', { cat: categoryLabel(category) })}
               </p>
             </div>
           </div>
@@ -315,7 +317,7 @@ export const AppModal: React.FC<AppModalProps> = ({
               <div className="flex items-center gap-2">
                 <Compass size={14} style={{ color: theme.accent }} />
                 <span className="text-xs font-bold uppercase tracking-wider" style={{ color: theme.textPrimary }}>
-                  Sistem Kısayolları ({filteredShortcuts.length})
+                  {t('appModal.systemShortcuts', { n: filteredShortcuts.length })}
                 </span>
               </div>
               <button
@@ -323,7 +325,7 @@ export const AppModal: React.FC<AppModalProps> = ({
                 onClick={() => setShowShortcutPicker(false)}
                 className="text-[11px] font-semibold opacity-60 hover:opacity-100 px-2 py-0.5 rounded-lg"
               >
-                Kapat ✕
+                {t('common.closeX')}
               </button>
             </div>
 
@@ -331,7 +333,7 @@ export const AppModal: React.FC<AppModalProps> = ({
               <Search size={13} className="absolute left-2.5 top-2.5 opacity-50" />
               <input
                 type="text"
-                placeholder="Kısayollarda ara..."
+                placeholder={t('appModal.searchShortcuts')}
                 value={shortcutSearch}
                 onChange={(e) => setShortcutSearch(e.target.value)}
                 className="w-full text-xs pl-8 pr-3 py-1.5 rounded-xl border focus:outline-none focus:ring-1 focus:ring-teal-400"
@@ -341,10 +343,10 @@ export const AppModal: React.FC<AppModalProps> = ({
 
             {isScanningShortcuts ? (
               <div className="py-4 flex items-center justify-center gap-2 text-xs font-medium" style={{ color: theme.accent }}>
-                <Loader2 size={16} className="animate-spin" /> Masaüstü ve Başlat menüsü taranıyor...
+                <Loader2 size={16} className="animate-spin" /> {t('appModal.scanning')}
               </div>
             ) : filteredShortcuts.length === 0 ? (
-              <p className="text-xs text-center py-2 opacity-60">Kısayol bulunamadı.</p>
+              <p className="text-xs text-center py-2 opacity-60">{t('appModal.noShortcuts')}</p>
             ) : (
               <div className="max-h-36 overflow-y-auto space-y-1 pr-1 custom-scrollbar">
                 {filteredShortcuts.map((sc) => (
@@ -376,8 +378,8 @@ export const AppModal: React.FC<AppModalProps> = ({
           {/* 0. TÜR: TEK UYGULAMA / ÇALIŞMA GRUBU */}
           <div className="flex gap-2" data-testid="app-modal-kind">
             {[
-              { k: 'single', label: 'Tek uygulama / dosya' },
-              { k: 'group', label: 'Çalışma grubu' }
+              { k: 'single', label: t('appModal.single') },
+              { k: 'group', label: t('appModal.group') }
             ].map((opt) => {
               const active = (opt.k === 'group') === isGroup;
               return (
@@ -406,10 +408,10 @@ export const AppModal: React.FC<AppModalProps> = ({
           {isGroup ? (
             <div>
               <label className="block text-xs font-bold tracking-wider uppercase mb-1.5" style={{ color: theme.textPrimary }}>
-                Gruptaki uygulamalar * <span className="normal-case font-medium opacity-60">(seçim sırasıyla açılır)</span>
+                {t('appModal.groupApps')} <span className="normal-case font-medium opacity-60">{t('appModal.groupOrder')}</span>
               </label>
               {allApps.filter((a) => a.type !== 'group' && a.id !== initialApp?.id).length === 0 ? (
-                <p className="text-xs opacity-60">Önce kütüphaneye uygulama ekleyin.</p>
+                <p className="text-xs opacity-60">{t('appModal.addAppsFirst')}</p>
               ) : (
                 <div className="max-h-44 overflow-y-auto space-y-1 pr-1 custom-scrollbar rounded-xl border p-1.5" style={{ borderColor: theme.cardBorder }}>
                   {allApps
@@ -447,23 +449,23 @@ export const AppModal: React.FC<AppModalProps> = ({
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="text-xs font-bold tracking-wider uppercase" style={{ color: theme.textPrimary }}>
-                Kısayol veya Dosya Yolu *
+                {t('appModal.path')}
               </label>
               <button
                 data-testid="scan-shortcuts-btn"
                 type="button"
                 onClick={handleScanShortcuts}
                 className="text-[11px] font-semibold text-teal-500 hover:text-teal-400 flex items-center gap-1 transition-colors"
-                title="Masaüstü ve Başlat menüsündeki kısayolları listele"
+                title={t('appModal.pickSystemTitle')}
               >
-                <Compass size={12} /> Sistemden Seç
+                <Compass size={12} /> {t('appModal.pickSystem')}
               </button>
             </div>
             <div className="flex gap-2">
               <input
                 data-testid="app-modal-path-input"
                 type="text"
-                placeholder="Örn: C:\Program Files\App.exe, .lnk veya Klasör yolu"
+                placeholder={t('appModal.pathPlaceholder')}
                 value={path}
                 onChange={(e) => handlePathChange(e.target.value)}
                 className="flex-1 text-xs rounded-xl px-3 py-2 border focus:outline-none focus:ring-2 focus:ring-teal-400 font-mono"
@@ -479,10 +481,10 @@ export const AppModal: React.FC<AppModalProps> = ({
                   borderColor: theme.cardBorder,
                   color: theme.textPrimary
                 }}
-                title="Bilgisayardan Dosya veya Kısayol Seç"
+                title={t('appModal.browseTitle')}
               >
                 <FolderOpen size={14} style={{ color: theme.accent }} />
-                <span>Gözat...</span>
+                <span>{t('appModal.browse')}</span>
               </button>
               <button
                 data-testid="browse-folder-btn"
@@ -493,10 +495,10 @@ export const AppModal: React.FC<AppModalProps> = ({
                   borderColor: theme.cardBorder,
                   color: theme.textPrimary
                 }}
-                title="Bilgisayardan Klasör Seç"
+                title={t('appModal.folderTitle')}
               >
                 <Folder size={14} style={{ color: theme.accent }} />
-                <span>Klasör...</span>
+                <span>{t('appModal.folder')}</span>
               </button>
             </div>
           </div>
@@ -506,7 +508,7 @@ export const AppModal: React.FC<AppModalProps> = ({
           {/* 2. UYGULAMA ADI */}
           <div>
             <label className="block text-xs font-bold tracking-wider uppercase mb-1.5" style={{ color: theme.textPrimary }}>
-              Uygulama Adı *
+              {t('appModal.name')}
             </label>
             <div className="flex items-center gap-2">
               <div
@@ -515,14 +517,14 @@ export const AppModal: React.FC<AppModalProps> = ({
                   backgroundColor: theme.accentBg,
                   borderColor: theme.cardBorder
                 }}
-                title="Otomatik Algılanan Logo"
+                title={t('appModal.detectedLogo')}
               >
-                <AppIcon name={name || 'Uygulama'} icon={icon} type={type} customUrl={iconDataUrl} iconDataUrl={iconDataUrl} size={22} />
+                <AppIcon name={name || t('app.newName')} icon={icon} type={type} customUrl={iconDataUrl} iconDataUrl={iconDataUrl} size={22} />
               </div>
               <input
                 data-testid="app-modal-name-input"
                 type="text"
-                placeholder="Örn: Visual Studio Code"
+                placeholder={t('appModal.namePlaceholder')}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 className="flex-1 text-xs rounded-xl px-3 py-2 border focus:outline-none focus:ring-2 focus:ring-teal-400 font-medium"
@@ -535,12 +537,12 @@ export const AppModal: React.FC<AppModalProps> = ({
           {/* ETİKETLER (İSTEĞE BAĞLI) */}
           <div>
             <label className="block text-xs font-bold tracking-wider uppercase mb-1.5" style={{ color: theme.textPrimary }}>
-              Etiketler (İsteğe Bağlı)
+              {t('appModal.tags')}
             </label>
             <input
               data-testid="app-modal-tags-input"
               type="text"
-              placeholder="Virgülle ayırın: AI, Geliştirme, Araç, Hızlı"
+              placeholder={t('appModal.tagsPlaceholder')}
               value={tagsStr}
               onChange={(e) => setTagsStr(e.target.value)}
               className="w-full text-xs rounded-xl px-3 py-2 border focus:outline-none focus:ring-2 focus:ring-teal-400"
@@ -565,10 +567,10 @@ export const AppModal: React.FC<AppModalProps> = ({
               </div>
               <div>
                 <div className="text-xs font-bold tracking-wide" style={{ color: theme.textPrimary }}>
-                  Yönetici Olarak Çalıştır
+                  {t('appModal.runAsAdmin')}
                 </div>
                 <div className="text-[10px] font-medium" style={{ color: theme.textSecondary }}>
-                  Windows UAC yönetici ayrıcalıklarıyla başlatır
+                  {t('appModal.runAsAdminSub')}
                 </div>
               </div>
             </div>
@@ -593,7 +595,7 @@ export const AppModal: React.FC<AppModalProps> = ({
               className="px-4 py-2 rounded-xl text-xs font-semibold opacity-70 hover:opacity-100 hover:bg-black/5 dark:hover:bg-white/10 transition-all"
               style={{ color: theme.textPrimary }}
             >
-              İptal
+              {t('common.cancel')}
             </button>
             <button
               data-testid="save-app-modal-btn"
@@ -606,7 +608,7 @@ export const AppModal: React.FC<AppModalProps> = ({
               }}
             >
               <Save size={14} />
-              <span>{isEditing ? 'Değişiklikleri Kaydet' : 'Kütüphaneye Ekle'}</span>
+              <span>{isEditing ? t('appModal.saveChanges') : t('appModal.addToLibrary')}</span>
             </button>
           </div>
         </form>

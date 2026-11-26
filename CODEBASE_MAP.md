@@ -1,6 +1,6 @@
 # nexus — Dosya / Kod Haritası
 
-Güncelleme: 2026-11-26 (`store/` mağaza sayfası metinleri eklendi).
+Güncelleme: 2026-11-26 13:45 (6 dil; `src/data/contrast.ts`; `build/`; `scripts/pack.cjs`, `scripts/build_license.py`; `work/runner/`).
 Amaç: ilgili dizini seç, dar arama yap, yalnız gerekli kod aralıklarını oku.
 
 ## Klasör düzeni
@@ -10,16 +10,18 @@ nexus/
 ├─ package.json, vite.config.ts, tsconfig*.json, tailwind.config.js, postcss.config.js, .oxlintrc.json, index.html, electron-builder.json
 ├─ electron/      masaüstü katmanı (ana süreç)
 ├─ public/        NEXUS ikonları (pakete girer)
+├─ build/         paketleme kaynakları (buildResources): appx/ görselleri, appx-extensions.xml (StartupTask), license_en.txt (üretilir), store-identity.json
 ├─ docs/          web sitesi (GitHub Pages; scripts/build_site.py üretir)
 ├─ legal/         yasal metinlerin tek kaynağı (Privacy, Terms, KVKK, Kullanım Koşulları; .md)
 ├─ store/         Microsoft Store mağaza sayfası metinleri ve ekran görüntüleri (pakete ve siteye girmez)
 ├─ scripts/       yardımcı betikler (pakete girmez)
 ├─ src/           arayüz (React)
 │  ├─ components/cards | modals | common | widgets
+│  ├─ i18n/       arayüz dilleri (en, tr, de, zh-CN, pt-BR, ja; anahtarlar en.ts'te)
 │  ├─ data/       temalar, ilk veri
 │  └─ __tests__/  birim testleri (vitest)
 ├─ tests/e2e/     canlı Electron testleri
-└─ work/          geçici çıktılar (git dışı)
+└─ work/          geçici çıktılar (git dışı): runner/ (çalıştırıcı: CALISTIRICI.cmd, runner.ps1, inbox/outbox/done), pack/app (karartılmış paket kopyası), yedek/
 ```
 
 ## Durum ve plan belgeleri (kökte)
@@ -30,7 +32,7 @@ nexus/
 
 ## Masaüstü katmanı (`electron/`)
 - `electron/main.cjs` — pencere, tepsi, IPC. Önemli bölümler:
-  - Windows ile başlatma: HKCU Run anahtarı (`get-auto-start`, `set-auto-start`)
+  - Windows ile başlatma: HKCU Run anahtarı (`get-auto-start`, `set-auto-start`); Store (MSIX, `process.windowsStore`) sürümünde StartupTask `NexusStartup` (`getStoreStartupState`, düğme `ms-settings:startupapps` açar)
   - `launch-app` — uygulama/kısayol/script başlatma
   - İkon: `getFileIcon` → `iconFromSource` / PowerShell ile ikon çıkarma (asenkron `execFile`)
   - Başlatma yardımcıları: `spawnDetached`, `parseArgs`, `quoteForCmd`, `friendlySpawnError`
@@ -38,7 +40,8 @@ nexus/
   - Donanım: `get-system-stats` (CPU/RAM, 1 sn önbellek), `get-sensor-stats`, `set-power-tracking` → `electron/sensors.cjs`
   - IPC: `launch-app`, `get-file-icon`, `get-file-info`, `scan-shortcuts`, `select-file`, `select-folder`, `set-layout-mode`, `get-auto-start`, `set-auto-start`, `set-skip-taskbar`, `toggle-window`, `set-always-on-top`, `window-control`, `get-wallpaper-luminance`, …
 - `electron/sensors.cjs` — donanım okuyucu (`koffi` FFI, ana süreçte; PowerShell yok): PDH (termal, GPU motoru/belleği, Energy Meter), D3DKMT (GPU listesi/sıcaklık/VRAM), NVML (NVIDIA), ADL (AMD: board → asic güç); güç toplamı bellekte (NEXUS açılışından beri); tanı kaydı `writeDiag` → userData `sensors-diag.json`
-- `electron/preload.cjs` — `window.electronAPI` köprüsü
+- `electron/preload.cjs` — `window.electronAPI` köprüsü; `systemLanguages`, `systemLocale` (ana süreçten `additionalArguments`), `setLanguage`
+- `electron/i18n.cjs` — ana süreç metinleri (tepsi menüsü, dosya diyalogları, hata mesajları; 6 dil), `tm()`, Windows dil listesi ve bölge biçimi; dil IPC `set-language` ile arayüzden gelir
 
 ## Arayüz (`src/`)
 - `src/main.tsx` (giriş), `src/App.tsx` (ana ekran, durum, başlatma, sürükle-bırak, ayar bağlantıları), `src/index.css`, `src/types.ts`
@@ -46,7 +49,8 @@ nexus/
 - `src/components/modals/` — `AppModal` (tek uygulama / çalışma grubu), `CategoryModal`, `SettingsModal`
 - `src/components/common/` — `NexusLogo`, `Toast`, `DiscoverBanner` (otomatik keşif)
 - `src/components/widgets/` — `WidgetPanel` (katalog, ekle/kaldır/boyut/sırala, `nexus_widgets`), `ClockWidget`, `WeatherWidget` (Open-Meteo), `CalendarWidget`, `NotesWidget`, `CpuWidget` (CPU + sıcaklık), `GpuWidget` (GPU + sıcaklık, büyükte GPU listesi), `PowerWidget` (CPU/GPU W ve kWh), `SystemWidget` (RAM; tür adı `system`), `hwShared` (halka gösterge, sıcaklık, mini grafik, `usePoll`)
-- `src/data/` — `themes.ts`, `initialData.ts`
+- `src/data/` — `themes.ts`, `contrast.ts` (yazı rengi: `adaptiveText` kart saydamlığı + duvar kağıdı, koyu temada hep açık; `readableOn` vurgu zemininde okunur yazı), `initialData.ts` (sistem kategorileri `__all__` / `__favorites__`, `categoryLabel`, `initialCategories`, eski kayıt taşıma `migrateCategories`, `fallbackCategory`)
+- `src/i18n/` — `en.ts` (anahtarların tek kaynağı), `tr.ts`, `de.ts`, `zh-CN.ts` (`zhCN`), `pt-BR.ts` (`ptBR`), `ja.ts` (aynı anahtarlar; eksik anahtar derleme hatası), `index.ts` (`t()`, `useI18n()` App'te, `matchLang`, `systemLang`, `setLanguageSetting` → `nexus_language`, Windows bölge biçimi: `sysLocale`, `numberFormat`, `pct`, `firstDayOfWeek`). Yeni dil: sözlük dosyası + `DICTS` + `electron/i18n.cjs` STRINGS. Tema kategori/açıklamaları `theme.<id>.category|desc` anahtarlarında
 
 ## Web sitesi (`docs/`; yayın: public `nexus-site` deposu → aedogan.github.io/nexus-site/)
 - Üretici: `scripts/build_site.py` (proje kökünde `python scripts/build_site.py`). Ana sayfalar ve yasal sayfalar buradan üretilir; elle düzenleme yapma.
@@ -56,16 +60,19 @@ nexus/
 
 ## Microsoft Store mağaza sayfası (`store/`)
 - `store/store_listing_en.md` — Partner Center Store listings (English): Description, Short description, App features, Search terms, adresler
-- `store/screenshots/` — mağaza ekran görüntüleri (PNG 1920×1080, demo verisi; NEX-017 kararından sonra)
+- `store/screenshots/` — 6 mağaza ekran görüntüsü (PNG 1920×1080, İngilizce, demo verisi; `05_themes` 26.11 yeni Ayarlar ekranıyla) + `README.md` (sıra ve altyazılar)
 
 ## Testler
-- `src/__tests__/` — `App.test.tsx`, `SecurityAbuse.test.ts` (yollar proje köküne göre); test verisi `src/__tests__/fixtures/testData.ts` (pakete girmez). Çalıştırma: `npx vitest run`
+- `src/__tests__/` — `App.test.tsx` (dili `tr` ayarlar), `i18n.test.tsx` (dil eşleme, ilk açılış dili, 6 sözlük eşliği ve yer tutucular, kategori taşıma, İngilizce ekran), `contrast.test.ts` (tema okunabilirliği), `SecurityAbuse.test.ts` (yollar proje köküne göre); test verisi `src/__tests__/fixtures/testData.ts` (pakete girmez). Çalıştırma: `npx vitest run`
 - `tests/e2e/launch/h.cjs` — başlatma/kaydırma testi; `npx electron tests\e2e\launch`
 - `tests/e2e/features/h.cjs` — özellik + widget testi (gizli pencere, ayrı userData); önce `npx vite build --outDir work/dist`, sonra `npx electron tests\e2e\features`
 - Testlerin çıktıları (userData, `t/`, `dist/`, ekran görüntüleri) `work/` altına yazılır.
 
 ## Paketleme
-- `electron-builder.json` — yalnız `win` (NSIS); `buildResources: public`, `public/**/*` pakete girer; `asarUnpack`: koffi + `@koromix/*` (yerel modül)
+- `scripts/pack.cjs` — tek giriş (`npm run pack` / `node scripts/pack.cjs [nsis|appx|dir] [--no-obfuscate]`): license üret → `npm run build` → `work/pack/app` (dist, electron, public, koffi + package.json) → karartma (`electron/*.cjs`, `dist/assets/index-*.js`) → electron-builder (`directories.app`). Çıktı `release/` (`NEXUS-Setup-<sürüm>.exe`, `NEXUS-<sürüm>-store.appx`, `win-unpacked/`)
+- `electron-builder.json` — `win`: NSIS + appx; `buildResources: build`; `electronFuses`; NSIS 6 dil + `license`; appx (dil, tile, StartupTask); `asarUnpack`: koffi + `@koromix/*`
+- `build/store-identity.json` — Partner Center kimliği (doğrulandı: `DoganSoftware.NexusYourDesktopHub`, "Nexus: Your Desktop Hub", Store ID 9P322GQP0JXC)
+- `scripts/build_license.py` — `legal/*_en.md` → `build/license_en.txt` (NSIS sözleşme sayfası)
 - `public/nexus_icon.ico`, `public/nexus_icon.png` — uygulama/tepsi ikonu; `public/favicon.svg` — `index.html` simgesi
 - `scripts/generate_nexus_ico.py` — ana ikon üretici (çıktıyı `public/`'e yazar)
 - `scripts/build_site.py` — web sitesi üretici (`legal/` → `docs/`)

@@ -1,6 +1,6 @@
 # NEXUS — Kalıcı İş Planı
 
-Güncelleme: 26 Kasım 2026 (00:20). Bu dosya NEXUS işlerinin tekil kaydıdır. DURUM.md kısa özet ve buraya yönlendirme sağlar; CODEBASE_MAP.md dosya haritasıdır.
+Güncelleme: 26 Kasım 2026 (13:45). Bu dosya NEXUS işlerinin tekil kaydıdır. DURUM.md kısa özet ve buraya yönlendirme sağlar; CODEBASE_MAP.md dosya haritasıdır.
 
 ## Durum kuralları
 - `todo`: Henüz başlanmadı; uygulama ve kabul ölçütleri açık.
@@ -16,14 +16,16 @@ Güncelleme: 26 Kasım 2026 (00:20). Bu dosya NEXUS işlerinin tekil kaydıdır.
 | NEX-003 | CPU / GPU / RAM widget'ları + sıcaklık | waiting | Kullanıcı kontrolü |
 | NEX-010 | Kart ikonları: yalnız kendi ikonu | waiting | Kullanıcı kontrolü |
 | NEX-011 | Güç tüketimi widget'ı | waiting | GPU gücü düzeltmesi sonrası kullanıcı kontrolü |
-| NEX-012 | Git commit (20 Ekim'den beri birikenler) | todo | Kullanıcı onayı |
+| NEX-012 | Git commit (20 Ekim'den beri birikenler) | tamam | Kullanıcı commit etti (26.11 00:41) |
 | NEX-008 | Electron güncellemesi + bağımlılık açıkları | todo | NEXUS.exe yedeği, sonra güncelleme |
-| NEX-004 | Microsoft Store (MSIX) yayını | todo | Alt adımlar tek tek, onayla |
-| NEX-013 | Web sitesi + yasal metinler (GitHub Pages) | done | Yayında: aedogan.github.io/nexus-site/ |
-| NEX-014 | 6 dil desteği (EN varsayılan) | todo | Her dilde tüm ekranlar test edilecek |
-| NEX-015 | NSIS kurulum: EN varsayılan + sözleşme onay sayfası | todo | Yumi'deki gibi |
+| NEX-004 | Microsoft Store (MSIX) yayını | doing | MSIX üretimi (`scripts/pack.cjs`); kimlik doğrulama + Partner Center yükleme |
+| NEX-013 | Web sitesi + yasal metinler (GitHub Pages) | tamam | Yayında: aedogan.github.io/nexus-site/ |
+| NEX-014 | 6 dil desteği (EN varsayılan) | waiting | 6 dil projede ve derlendi; kullanıcı kontrolü |
+| NEX-015 | NSIS kurulum: EN varsayılan + sözleşme onay sayfası | waiting | Paket üretildi; kullanıcı kurulumu denesin |
 | NEX-016 | İlk açılış onay ekranı | ertelendi | Kullanıcı kararı: şimdilik yalnız Store yöntemi |
-| NEX-017 | Store mağaza sayfası: metin + ekran görüntüleri | waiting | Ekran görüntüsü dili kararı (arayüz şu an Türkçe) |
+| NEX-017 | Store mağaza sayfası: metin + ekran görüntüleri | waiting | Kullanıcı Partner Center'a girsin (metin + 6 görüntü hazır) |
+| NEX-018 | Tema okunabilirliği + Ayarlar sadeleştirme | waiting | Kullanıcı kontrolü |
+| NEX-019 | Kod karartma (yalnız paket kopyası) | waiting | Paket kullanıcı onayında |
 
 ---
 
@@ -64,7 +66,7 @@ Güncelleme: 26 Kasım 2026 (00:20). Bu dosya NEXUS işlerinin tekil kaydıdır.
 - **Durum:** done — 25.11.2026 23:30 yayınlandı: public depo `AEDogan/nexus-site` (Pages: `main` / kök) → https://aedogan.github.io/nexus-site/ . Canlıda 8 adres 200 döndü. Güncelleme yolu: `python scripts/build_site.py` → `docs/` içeriği nexus-site deposuna gönderilir.
 - **Store'da kullanılacak adresler:** Gizlilik politikası URL: https://aedogan.github.io/nexus-site/privacy-policy/ · Ek lisans koşulları (Additional license terms) alanına tek URL: https://aedogan.github.io/nexus-site/terms-of-use/ (tek URL girilirse müşteriye tıklanabilir bağlantı olarak gösterilir).
 - **Metinler (23:40):** kabul Microsoft Store sayfasındaki bağlantı ve kurulum/kullanım üzerinden; Gizlilik/KVKK bilgilendirme amaçlı, açık rıza istenmez.
-- **Kullanıcı kararları (25.11.2026):** Store adı "NEXUS: Your Desktop Hub" (Partner Center'da tutuldu). Site yumi-site'ın aynısı, NEXUS renk/temasıyla; karakter carousel'ı yerine kaydırmalı widget/özellik kartları. Uygulama açık kaynak → site Nexus deposunda `docs/` (adres `aedogan.github.io/Nexus/`).
+- **Kullanıcı kararları (25.11.2026):** Store adı "NEXUS: Your Desktop Hub" (Partner Center'da tutuldu). Site yumi-site'ın aynısı, NEXUS renk/temasıyla; karakter carousel'ı yerine kaydırmalı widget/özellik kartları. (Açık kaynak kararı 25.11'de geri alındı; site ayrı public `nexus-site` deposunda.)
 - **Yapılan:** `legal/` (privacy_policy_en, terms_of_use_en, gizlilik_kvkk_tr, kullanim_kosullari_tr; Yumi metinlerinin yapısı, NEXUS'un gerçek veri akışına göre: tek dış bağlantı Open-Meteo, telemetri yok). `scripts/build_site.py` → `docs/` (EN varsayılan + TR, 4 yasal sayfa). `docs/features/` kaydırmalı 13 kart. Kum havuzunda headless Chrome ile ekran görüntüsü, konsol hatası ve iç bağlantı kontrolü geçti; file:// ile açılış da denendi.
 - **25.11.2026 düzeltme (kullanıcı kararı):** Uygulama açık kaynak OLMAYACAK; yayından önce kod karartma (obfuscation) yapılacak. Sitedeki "open source / GitHub" ifadeleri ve "Source on GitHub" düğmesi kaldırıldı; indirme düğmesi "Yakında Microsoft Store'da". Kullanım koşullarına fikri mülkiyet (5846 FSEK) ve tersine mühendislik yasağı eklendi; Store sürümü için Microsoft Store kurallarının önceliği yazıldı. KVKK/Privacy: Open-Meteo bağlantısının kullanıcının cihazından doğrudan kurulduğu, Geliştiricinin aktarım yapmadığı; e-posta (Google) aktarımının KVKK m.9 çerçevesinde olduğu; güvenlik ve güncel tutma maddeleri düzeltildi ("uygulamada duyurulur" vaadi kaldırıldı).
 - **Yayın yeri değişti:** kod deposu kapalı (private) olacağı için site `docs/` içeriği ayrı, public `nexus-site` deposuna yayınlanacak (GitHub Pages ücretsiz planda private depodan yayın yapmaz). Adres: `aedogan.github.io/nexus-site/`. Kaynak yine `C:\Projeler\nexus\docs` + `scripts/build_site.py`.
@@ -74,11 +76,25 @@ Güncelleme: 26 Kasım 2026 (00:20). Bu dosya NEXUS işlerinin tekil kaydıdır.
 - **Sıradaki Tek Adım:** Kullanıcı `docs\index.html`'i açıp kontrol etsin.
 
 ### NEX-014 — 6 dil desteği
-- **Durum:** todo. Diller: EN (varsayılan, ilk açılış), TR, DE, zh-CN, pt-BR, ja (GitHub Octoverse 2026 ilk 5 ülke: ABD, Hindistan, Çin, Brezilya, Japonya + TR, DE).
+- **Durum:** waiting (aşağıdaki 26.11 kayıtlarına bakın). Diller: EN (varsayılan, ilk açılış), TR, DE, zh-CN, pt-BR, ja (GitHub Octoverse 2026 ilk 5 ülke: ABD, Hindistan, Çin, Brezilya, Japonya + TR, DE).
 - **Kapsam:** tüm arayüz, tepsi menüsü, diyaloglar, hata/toast metinleri; Ayarlar'da dil seçimi. Kullanıcı şartı: her dilde tüm ekranlar ve butonlar doğru çevrilmiş, işlev kaybı yok → her dilde e2e kontrol + eksik anahtar denetimi.
+- **Durum (26.11.2026 00:50):** waiting — 1. adım (EN + TR) projeye yazıldı, kullanıcı derleyip denemedi, commit edilmedi. Kum havuzu: `tsc -b` 0 hata, `vitest` 41/41 (yeni `src/__tests__/i18n.test.tsx` 8 test), `vite build` geçti, `oxlint` yeni hata yok. Headless Chrome'da İngilizce arayüz çizildi (ekran görüntüleri).
+- **Değişen dosyalar:** yeni `src/i18n/{en,tr,index}.ts`, `electron/i18n.cjs`; değişen `src/App.tsx`, `src/data/initialData.ts`, tüm `src/components/**` arayüz dosyaları (NexusLogo, AppIcon, Toast hariç), `electron/main.cjs` (tepsi, diyalog, hata metinleri, `additionalArguments`, IPC `set-language`), `electron/preload.cjs` (`systemLanguages`, `systemLocale`, `setLanguage`), testler (`App.test.tsx` dili `tr` ayarlar; e2e `h.cjs` iki dili ve iki yüzde biçimini kabul eder). Ayarlar'ın en üstünde "Language / Dil" seçimi. Hava durumu şehir aramasında Open-Meteo dili arayüz dili.
+- **Kontrol (kullanıcı):** Türkçe Windows'ta Türkçe açılmalı; English seçince tüm ekranlar İngilizce; mevcut kartlar ve kategoriler kaybolmamalı; tepsi menüsü dille değişmeli; saat/takvim Windows biçiminde.
+- **Bilinen:** Çevirisi olmayan dil (DE, zh-CN, pt-BR, ja) Windows'ta İngilizceye düşer. `NexusLogo.tsx` içindeki `NEXUS_LOGOS` Türkçe açıklamaları kullanılmıyor (ekranda yok), çevrilmedi.
+- **Sıradaki Tek Adım:** Kullanıcı `npm run build` + iki dilde kontrol; sonra kalan 4 dil.
+- **Kullanıcı kararları (26.11.2026):**
+  - İlk açılış: Windows'un görüntüleme dili NEXUS'ta (çevirisiyle) varsa o dil, yoksa İngilizce. Ayarlar'dan dil seçilince kalıcı; seçilmedikçe "Windows dili" seçeneği her açılışta Windows'a uyar (sonradan eklenen bir dil kendiliğinden gelir).
+  - Tarih ve saat uygulama diline göre DEĞİL: Windows sistem saati, saat dilimi ve Windows bölge biçimi (ana süreçte `app.getSystemLocale()`). Sayılar ve yüzde de Windows bölge biçimiyle. Uygulama dili yalnız arayüz metinlerini değiştirir.
+- **Tasarım:** `src/i18n/` (`en.ts` anahtarların tek kaynağı; `tr.ts` aynı anahtarlar, eksik anahtar derleme hatası; `index.ts`: `t()`, `useI18n()`, `matchLang` (pt-* → pt-BR, zh-Hans/CN/SG → zh-CN, Geleneksel Çince yok), `sysLocale()`, `pct()`, `firstDayOfWeek()`). Ana süreç `electron/i18n.cjs` (tepsi menüsü, diyaloglar, hata metinleri); Windows dil listesi ve bölge biçimi preload'a `additionalArguments` ile eşzamanlı verilir; arayüz dili değişince IPC `set-language`.
+- **Veri taşıma:** kayıtlı `Tümü` / `Favoriler` sabit kimliğe (`__all__` / `__favorites__`) çevrilir, ekranda seçili dilde görünür. Kullanıcının kendi kategorileri, etiketleri ve açıklamaları değişmez (onun verisi). Yeni kurulumda varsayılan gruplar ilk açılış dilinde.
+- **Kullanıcıya bildirildi (26.11 00:55, karar bekliyor):** Türkçe tema açıklamalarında üçüncü taraf adları var ("Tester Tracker", "ChatGPT", "Vercel"); İngilizcede yazılmadı. Store için Türkçeden de çıkarılması önerilecek (karar kullanıcıda).
+- **26.11.2026 13:45 — 6 dil tamam:** `src/i18n/{de,zh-CN,pt-BR,ja}.ts` + `electron/i18n.cjs` (tepsi, diyalog, hata). Test: 6 sözlükte tüm anahtarlar, boş olmayan metin, aynı yer tutucular; Windows dili eşlemesi (de, ja, zh-Hans, pt-PT → pt-BR; zh-TW → İngilizce). Türkçe tema metinlerinden üçüncü taraf adları çıkarıldı (kullanıcı "herşeyi yap" dedi, öneri uygulandı). Windows'ta derlendi, kullanıcı kontrolü bekliyor.
+- **Testler:** birim testleri Türkçe metinleri arar → testlerde dil `tr` ayarlanır, İngilizce ve ilk açılış dili için yeni test eklenir; e2e yüzde ve hata metni kontrolleri iki dili kabul edecek.
 
 ### NEX-015 — NSIS kurulum
-- **Durum:** todo. EN varsayılan, 6 dil seçimi; kullanıcı sözleşmesi ve gizlilik/KVKK metni İngilizce okutulup onaylatılır (Yumi'deki gibi; `legal/` kaynaklı). Store (MSIX) sürümünde kurulum ekranı yoktur.
+- **Durum:** waiting — 26.11.2026 paket üretildi (`release\NEXUS-Setup-1.1.0.exe`): `build/license_en.txt` (`scripts/build_license.py`, legal/ EN Kullanım Koşulları + Gizlilik) lisans sayfası "I Agree" ile onaylatılır; `multiLanguageInstaller` + dil seçici (6 dil, `language: 1033`; NSIS dil seçicisi Windows diline göre ön seçim yapabilir). Kullanıcı kurulumu denesin.
+- **Önceki plan:** EN varsayılan, 6 dil seçimi; kullanıcı sözleşmesi ve gizlilik/KVKK metni İngilizce okutulup onaylatılır (Yumi'deki gibi; `legal/` kaynaklı). Store (MSIX) sürümünde kurulum ekranı yoktur.
 
 ### NEX-016 — İlk açılış onay ekranı
 - **Durum:** ertelendi — kullanıcı kararı (25.11.2026 23:38): şimdilik yalnız Store yöntemi (koşullar Store sayfasında bağlantı, kurulum/kullanımla kabul). Metinlerden "ilk açılışta gösterilir/onaylatılır" ve "Ayarlar'dan okunur" ifadeleri kaldırıldı ve yayınlandı. İleride eklenirse metinler de güncellenmeli.
@@ -89,14 +105,17 @@ Güncelleme: 26 Kasım 2026 (00:20). Bu dosya NEXUS işlerinin tekil kaydıdır.
 - **Neden:** Partner Center'da Store listings "Incomplete". Microsoft kuralı: her dil sayfasında Description + en az 1 ekran görüntüsü zorunlu (PNG, en az 1366×768, en fazla 10, 4+ önerilir). Pakete bağlı olmayan dilde ayrılmış ad da seçilir.
 - **Yapılan (26.11.2026):** `store/store_listing_en.md`: Description, Short description, 10 App features, 7 search terms, gizlilik/koşullar/site adresleri. Yalnız uygulamada olan özellikler (kaynak: `docs/features`, bu plan).
 - **Kullanıcı kararları:** Metinler `store/` klasöründe (public `docs/` değil). Ekran görüntülerini Claude üretecek: demo verisiyle, 1920×1080, kişisel bilgi yok → `store/screenshots/`.
-- **Engel:** Arayüz metinleri şu an Türkçe (kategoriler, widget adları, menüler). İngilizce sayfaya Türkçe ekran görüntüsü mağaza sayfasını yanıltıcı yapar. Seçenekler: a) NEX-014'ten önce yalnız İngilizce arayüz, sonra İngilizce görüntüler; b) şimdilik Türkçe sayfa (TR metin + TR görüntü), İngilizce sonra.
+- **Engel (çözüldü, 26.11.2026 00:25):** Kullanıcı a) seçeneğini seçti: önce İngilizce arayüz (NEX-014 1. adım), sonra İngilizce ekran görüntüleri. Eski not: Arayüz metinleri şu an Türkçe (kategoriler, widget adları, menüler). İngilizce sayfaya Türkçe ekran görüntüsü mağaza sayfasını yanıltıcı yapar. Seçenekler: a) NEX-014'ten önce yalnız İngilizce arayüz, sonra İngilizce görüntüler; b) şimdilik Türkçe sayfa (TR metin + TR görüntü), İngilizce sonra.
 - **Öneri:** Diğer diller NEX-014 bitince eklenir.
-- **Sıradaki Tek Adım:** Kullanıcı a/b kararını versin.
+- **Ekran görüntüleri (26.11.2026 00:50):** `store/screenshots/` 01_hub, 02_widgets, 03_power, 04_showcase, 05_themes, 06_groups (+ README: sıra ve altyazı). 1920×1080 PNG, İngilizce arayüz, demo verisi (genel adlı uygulamalar, kendi çizilmiş ikonlar, örnek sensör değerleri), koyu duvar kağıdı üstünde; 5 tanesinde kısa İngilizce başlık var.
+- **26.11 14:05:** `05_themes.png` yeni Ayarlar arayüzüyle yenilendi (açılır tema listesi, kategori etiketi yok); eskisi `work/yedek/20261126-1405-ekran/`.
+- **Görülen tema sorunları (26.11'de NEX-018 ile düzeltildi):** Açık temalarda koyu duvar kağıdında kart yazıları okunmuyor (Neo-Mint); Carbon Matrix'te seçili "All/Tümü" sekmesi beyaz üstüne beyaz. Ekran görüntülerinde bu temalar kullanılmadı.
+- **Sıradaki Tek Adım:** Kullanıcı metinleri ve 6 görüntüyü Partner Center'a girsin.
 
 ### NEX-012 — Git commit
-- **Durum:** todo
+- **Durum:** tamam
 - **Kapsam:** 20 Ekim 2026 commit'inden beri tüm değişiklikler (hata düzeltmeleri, işlevsiz özellikler, widget'lar, sensörler, temizlik, klasör düzeni). `work/` git dışı.
-- **Sıradaki Tek Adım:** Kullanıcı onayıyla `git add -A` + açıklamalı commit (kullanıcı veya Claude çalıştırır).
+- **Kapandı:** Kullanıcı 26.11.2026 00:41'de commit etti. Sonraki değişiklikler (dil desteği, ekran görüntüleri) ayrı commit'te.
 
 ### NEX-008 — Electron güncellemesi + bağımlılık açıkları
 - **Durum:** todo
@@ -119,7 +138,19 @@ Güncelleme: 26 Kasım 2026 (00:20). Bu dosya NEXUS işlerinin tekil kaydıdır.
   6. Gizlilik politikası sayfası (hava durumu için şehir adı Open-Meteo'ya gidiyor; sensör verisi bilgisayarda kalıyor).
   7. appx yapılandırması (Partner Center değerleriyle).
 - **Kapanan engeller:** kişisel yollar (demo verisi `src/__tests__/fixtures/testData.ts`, pakete girmez); marka logoları ve tüm Antigravity dosyaları silindi; sensörlerdeki PowerShell kaldırıldı.
-- **Sıradaki Tek Adım:** Alt adım 1 (kullanıcı onayıyla).
+- **26.11.2026 yapılanlar:** 1) `buildResources` → `build/` (public pakete bir kez girer). 2) `electronFuses` (runAsNode, NODE_OPTIONS, inspect kapalı; asar bütünlük + yalnız asar). 3) Başlangıçta çalıştırma: MSIX'te StartupTask `NexusStartup` (varsayılan kapalı, `build/appx-extensions.xml`); `process.windowsStore` iken düğme `ms-settings:startupapps` açar, durum `HKCU\...\AppModel\SystemAppData\<PFN>\NexusStartup\State`'ten okunur (main.cjs `getStoreStartupState`). 4) PowerShell kullanımları gözden geçirildi: çalışan süreç listesi ve ikon çıkarma `execFile` parametreli, tam güvenli (runFullTrust) masaüstü uygulamasında izinli; değiştirilmedi. 5) koffi pakete `work/pack/app/node_modules` ile girer, `asarUnpack`. 7) appx yapılandırması: `electron-builder.json` + `build/store-identity.json` (Publisher CN ve görünen ad Yumi kimliğinden — aynı geliştirici hesabı; identityName Partner Center'dan doğrulandı (26.11 14:02): `DoganSoftware.NexusYourDesktopHub`, görünen ad `Nexus: Your Desktop Hub`, Store ID 9P322GQP0JXC; paket bu kimlikle yeniden üretildi). Açıklamadaki `&` manifesti bozuyordu → package.json açıklaması değişti.
+- **Partner Center durumu (26.11 14:00):** Fiyat, Özellikler, Yaş derecelendirmesi tamam; Paket, Store listings, Gönderim seçenekleri eksik. Paket 164 MB (tarayıcı aracının yükleme sınırı 3,8 MB) → kullanıcı sürükleyip bırakacak.
+- **Sıradaki Tek Adım:** Kullanıcı `release\NEXUS-1.1.0-store.appx` dosyasını Packages sayfasına yüklesin; sonra Claude cihaz ailesi, listing ve runFullTrust gerekçesini doldurur, göndermeden önce kullanıcıya sorar.
+
+### NEX-018 — Tema okunabilirliği + Ayarlar sadeleştirme
+- **Durum:** waiting — uygulandı, Windows'ta derlendi, NEXUS yeniden açıldı; kullanıcı kontrolü.
+- **Yapılan:** `src/data/contrast.ts` (`adaptiveText`, `readableOn`): açık temada yazı kart saydamlığı + duvar kağıdına göre; koyu temada hep açık renk; vurgu zeminli seçili öğelerde okunur yazı. Kullanıcı kararları (26.11 13:33): "Aktif: …" etiketi yok; tema listesi açılır-kapanır (varsayılan kapalı, `themes-toggle`); kartlarda yalnız uzun açıklama, kartlar küçük (2 sütun); bilgi/başarı bildirimleri gösterilmez (uyarı/hata kalır, `addToast`); "Zorla kapatma" ayarı kaldırıldı → `stop-app` önce normal istek, istek alınamazsa /F.
+- **Kabul:** Carbon Matrix ve diğer koyu temalarda kısayol adları açık renk; Neo-Mint koyu duvar kağıdında okunur; seçili sekme okunur.
+
+### NEX-019 — Kod karartma
+- **Durum:** waiting — paket kullanıcı onayında.
+- **Yöntem:** `scripts/pack.cjs` kaynak klasörü değil `work/pack/app` kopyasını karartır (`javascript-obfuscator` 5.x): `electron/*.cjs` (node) ve `dist/assets/index-*.js` (arayüz); vendor (React, lucide) açık kaynak olduğu için dokunulmaz. Ayarlar: string dizisi base64, ad karartma; özellik/global ad değiştirme, kontrol akışı düzleştirme, self-defending, debug koruması KAPALI (IPC adları, koffi yapıları, CSP, hız ve Store sertifikasyonu için). `--no-obfuscate` ile kapatılabilir.
+- **Doğrulama:** karartılmış ana süreç `node --check` geçti; karartılmış arayüz 6 dilde konsol hatasız; karartılmış `win-unpacked` Windows'ta açıldı.
 
 ---
 

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { ThemeConfig } from '../../types';
+import { t as tr, pct as fmtPct } from '../../i18n';
 
 // CPU / GPU / RAM widget'larının ortak parçaları.
 // Okuma yalnız widget ekrandayken ve pencere görünürken yapılır.
@@ -122,7 +123,7 @@ export const Ring: React.FC<{ value: number | null; size: number; theme: ThemeCo
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
         <span className="font-mono tabular-nums font-bold" style={{ fontSize: Math.round(size / 4.2), color: theme.textPrimary }}>
-          {value == null ? '-' : `%${Math.round(pct)}`}
+          {value == null ? '-' : fmtPct(pct)}
         </span>
         <span className="font-semibold tracking-wider mt-0.5" style={{ fontSize: Math.max(8, Math.round(size / 8)), color: theme.textSecondary }}>
           {label}
@@ -134,7 +135,7 @@ export const Ring: React.FC<{ value: number | null; size: number; theme: ThemeCo
 
 /** Büyük sıcaklık göstergesi. `null` → "ölçülemiyor". */
 export const TempReadout: React.FC<{ t: number | null; pending?: boolean; warm: number; hot: number; theme: ThemeConfig; compact?: boolean; testId?: string }> = ({ t, pending, warm, hot, theme, compact, testId }) => (
-  <div className="leading-none" data-testid={testId} title={t == null && !pending ? 'Bu bilgisayarda Windows sıcaklık bilgisi vermiyor' : undefined}>
+  <div className="leading-none" data-testid={testId} title={t == null && !pending ? tr('hw.noTemp') : undefined}>
     {t == null ? (
       <span className="font-mono font-bold" style={{ fontSize: compact ? 18 : 24, color: theme.textSecondary }}>{pending ? '…' : '-'}</span>
     ) : (

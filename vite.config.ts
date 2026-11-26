@@ -25,5 +25,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
+    // work/ (yedekler, test çıktıları) ve canlı Electron testleri birim testine girmez
+    exclude: ['**/node_modules/**', 'work/**', 'release/**', 'dist/**', 'tests/e2e/**'],
   },
 })

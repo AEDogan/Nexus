@@ -1,12 +1,12 @@
 import { ThemeConfig, ThemeId } from '../types';
 
 export const THEMES: Record<ThemeId, ThemeConfig> = {
-  // 1. DIRECT REFERENCE TO TESTER-TRACKER (VERCEL)
+  // 1. NEO-MINT GLASS
   'neo-mint-glass': {
     id: 'neo-mint-glass',
     name: 'Neo-Mint Glass',
     categoryName: 'Açık / Buzlu Cam',
-    description: 'Tester Tracker referans teması — Buzlu Porselen, Biyo-Turkuaz ışıltılar ve kristal cam paneller',
+    description: 'Buzlu porselen, biyo-turkuaz ışıltılar ve kristal cam paneller',
     isLight: true,
     previewBg: 'linear-gradient(135deg, #059669 0%, #0d9488 50%, #06b6d4 100%)',
     bodyBg: '#f0fdf9',
@@ -62,12 +62,12 @@ export const THEMES: Record<ThemeId, ThemeConfig> = {
     inputBg: 'rgba(255, 255, 255, 0.92)'
   },
 
-  // 3. OPAL PRISM GLASS (From ChatGPT discussion)
+  // 3. OPAL PRISM GLASS
   'opal-prism': {
     id: 'opal-prism',
     name: 'Prism Glass',
     categoryName: 'Açık / Prizmatik Cam',
-    description: 'ChatGPT sohbetindeki PRISM konsepti — sedefli cam, yumuşak spektrum yansımaları ve akışkan ışık',
+    description: 'Sedefli cam, yumuşak spektrum yansımaları ve akışkan ışık',
     isLight: true,
     previewBg: 'linear-gradient(135deg, #f472b6 0%, #c084fc 40%, #60a5fa 70%, #34d399 100%)',
     bodyBg: '#faf5ff',
@@ -155,8 +155,8 @@ export const THEMES: Record<ThemeId, ThemeConfig> = {
   'obsidian-slate': {
     id: 'obsidian-slate',
     name: 'Obsidian Slate',
-    categoryName: 'Koyu / Tester Tracker Dark',
-    description: 'Tester Tracker koyu modu — Derin arduvaz (#0b0f19), koyu cam paneller ve mavi/çivit aurası',
+    categoryName: 'Koyu / Arduvaz',
+    description: 'Derin arduvaz, koyu cam paneller ve mavi/çivit aurası',
     isLight: false,
     previewBg: 'linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0f172a 100%)',
     bodyBg: '#0b0f19',

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Sun, Cloud, CloudSun, CloudRain, CloudSnow, CloudLightning, CloudFog, CloudDrizzle, MapPin, RefreshCw, Wind, Droplets } from 'lucide-react';
 import type { WidgetBodyProps } from './WidgetPanel';
+import { t, pct, sysLocale, getLang, type Key } from '../../i18n';
 
 // Veri kaynağı: Open-Meteo (anahtarsız, ücretsiz). Gönderilen tek bilgi: kullanıcının yazdığı şehir adı
 // ve onun koordinatları. Konum izni istenmez.
@@ -8,37 +9,40 @@ const GEO_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 const FC_URL = 'https://api.open-meteo.com/v1/forecast';
 const REFRESH_MS = 30 * 60 * 1000;
 
-const WMO: Record<number, { label: string; icon: React.ElementType }> = {
-  0: { label: 'Açık', icon: Sun },
-  1: { label: 'Az bulutlu', icon: CloudSun },
-  2: { label: 'Parçalı bulutlu', icon: CloudSun },
-  3: { label: 'Kapalı', icon: Cloud },
-  45: { label: 'Sisli', icon: CloudFog },
-  48: { label: 'Kırağılı sis', icon: CloudFog },
-  51: { label: 'Hafif çisenti', icon: CloudDrizzle },
-  53: { label: 'Çisenti', icon: CloudDrizzle },
-  55: { label: 'Yoğun çisenti', icon: CloudDrizzle },
-  56: { label: 'Dondurucu çisenti', icon: CloudDrizzle },
-  57: { label: 'Dondurucu çisenti', icon: CloudDrizzle },
-  61: { label: 'Hafif yağmur', icon: CloudRain },
-  63: { label: 'Yağmurlu', icon: CloudRain },
-  65: { label: 'Şiddetli yağmur', icon: CloudRain },
-  66: { label: 'Dondurucu yağmur', icon: CloudRain },
-  67: { label: 'Dondurucu yağmur', icon: CloudRain },
-  71: { label: 'Hafif kar', icon: CloudSnow },
-  73: { label: 'Karlı', icon: CloudSnow },
-  75: { label: 'Yoğun kar', icon: CloudSnow },
-  77: { label: 'Kar taneleri', icon: CloudSnow },
-  80: { label: 'Sağanak', icon: CloudRain },
-  81: { label: 'Sağanak', icon: CloudRain },
-  82: { label: 'Şiddetli sağanak', icon: CloudRain },
-  85: { label: 'Kar sağanağı', icon: CloudSnow },
-  86: { label: 'Kar sağanağı', icon: CloudSnow },
-  95: { label: 'Gök gürültülü', icon: CloudLightning },
-  96: { label: 'Dolu ve fırtına', icon: CloudLightning },
-  99: { label: 'Dolu ve fırtına', icon: CloudLightning }
+const WMO: Record<number, { key: Key; icon: React.ElementType }> = {
+  0: { key: 'wmo.0', icon: Sun },
+  1: { key: 'wmo.1', icon: CloudSun },
+  2: { key: 'wmo.2', icon: CloudSun },
+  3: { key: 'wmo.3', icon: Cloud },
+  45: { key: 'wmo.45', icon: CloudFog },
+  48: { key: 'wmo.48', icon: CloudFog },
+  51: { key: 'wmo.51', icon: CloudDrizzle },
+  53: { key: 'wmo.53', icon: CloudDrizzle },
+  55: { key: 'wmo.55', icon: CloudDrizzle },
+  56: { key: 'wmo.56', icon: CloudDrizzle },
+  57: { key: 'wmo.56', icon: CloudDrizzle },
+  61: { key: 'wmo.61', icon: CloudRain },
+  63: { key: 'wmo.63', icon: CloudRain },
+  65: { key: 'wmo.65', icon: CloudRain },
+  66: { key: 'wmo.66', icon: CloudRain },
+  67: { key: 'wmo.66', icon: CloudRain },
+  71: { key: 'wmo.71', icon: CloudSnow },
+  73: { key: 'wmo.73', icon: CloudSnow },
+  75: { key: 'wmo.75', icon: CloudSnow },
+  77: { key: 'wmo.77', icon: CloudSnow },
+  80: { key: 'wmo.80', icon: CloudRain },
+  81: { key: 'wmo.80', icon: CloudRain },
+  82: { key: 'wmo.82', icon: CloudRain },
+  85: { key: 'wmo.85', icon: CloudSnow },
+  86: { key: 'wmo.85', icon: CloudSnow },
+  95: { key: 'wmo.95', icon: CloudLightning },
+  96: { key: 'wmo.96', icon: CloudLightning },
+  99: { key: 'wmo.96', icon: CloudLightning }
 };
-const wmo = (code: number) => WMO[code] || { label: '—', icon: Cloud };
+const wmo = (code: number) => {
+  const w = WMO[code];
+  return w ? { label: t(w.key), icon: w.icon } : { label: '—', icon: Cloud };
+};
 
 interface Forecast {
   at: number;
@@ -81,7 +85,7 @@ export const WeatherWidget: React.FC<WidgetBodyProps> = ({ size, theme, data, se
         } as Forecast
       });
     } catch {
-      setError('Hava durumu alınamadı (internet bağlantısını kontrol edin)');
+      setError(t('weather.errForecast'));
     } finally {
       setBusy(false);
     }
@@ -103,11 +107,11 @@ export const WeatherWidget: React.FC<WidgetBodyProps> = ({ size, theme, data, se
     setBusy(true);
     setError(null);
     try {
-      const r = await fetch(`${GEO_URL}?name=${encodeURIComponent(q)}&count=1&language=tr&format=json`);
+      const r = await fetch(`${GEO_URL}?name=${encodeURIComponent(q)}&count=1&language=${getLang().split('-')[0]}&format=json`);
       const j = await r.json();
       const hit = j.results && j.results[0];
       if (!hit) {
-        setError('Şehir bulunamadı');
+        setError(t('weather.errNotFound'));
         setBusy(false);
         return;
       }
@@ -115,7 +119,7 @@ export const WeatherWidget: React.FC<WidgetBodyProps> = ({ size, theme, data, se
       setEditing(false);
       setCityInput('');
     } catch {
-      setError('Şehir aranamadı (internet bağlantısını kontrol edin)');
+      setError(t('weather.errSearch'));
       setBusy(false);
     }
   };
@@ -123,23 +127,23 @@ export const WeatherWidget: React.FC<WidgetBodyProps> = ({ size, theme, data, se
   if (editing || typeof data.lat !== 'number') {
     return (
       <form onSubmit={searchCity} className="space-y-1.5" data-testid="weather-setup">
-        <div className="text-[11px]" style={{ color: theme.textSecondary }}>Şehir girin:</div>
+        <div className="text-[11px]" style={{ color: theme.textSecondary }}>{t('weather.enterCity')}</div>
         <div className="flex gap-1">
           <input
             data-testid="weather-city-input"
             value={cityInput}
             onChange={(e) => setCityInput(e.target.value)}
-            placeholder="Örn: İstanbul"
+            placeholder={t('weather.cityPlaceholder')}
             className="flex-1 min-w-0 text-xs rounded-lg px-2 py-1 border focus:outline-none focus:ring-1 focus:ring-teal-400"
             style={{ backgroundColor: theme.inputBg, borderColor: theme.cardBorder, color: theme.textPrimary }}
           />
           <button type="submit" disabled={busy} className="px-2 rounded-lg text-xs font-semibold" style={{ background: theme.buttonPlay, color: '#fff' }}>
-            {busy ? '…' : 'Tamam'}
+            {busy ? '…' : t('common.ok')}
           </button>
         </div>
         {error && <div className="text-[10px] text-red-400">{error}</div>}
         {typeof data.lat === 'number' && (
-          <button type="button" className="text-[10px] underline opacity-60" onClick={() => setEditing(false)}>Vazgeç</button>
+          <button type="button" className="text-[10px] underline opacity-60" onClick={() => setEditing(false)}>{t('weather.cancel')}</button>
         )}
       </form>
     );
@@ -151,14 +155,14 @@ export const WeatherWidget: React.FC<WidgetBodyProps> = ({ size, theme, data, se
   return (
     <div data-testid="weather-body">
       <div className="flex items-center gap-1 text-[10px]" style={{ color: theme.textSecondary }}>
-        <button type="button" onClick={() => setEditing(true)} className="flex items-center gap-0.5 truncate hover:underline" title="Şehri değiştir">
+        <button type="button" onClick={() => setEditing(true)} className="flex items-center gap-0.5 truncate hover:underline" title={t('weather.changeCity')}>
           <MapPin size={10} /> {data.city}
         </button>
         <button
           type="button"
           onClick={() => fetchForecast(data.lat, data.lon)}
           className="ml-auto opacity-50 hover:opacity-100"
-          title="Yenile"
+          title={t('common.refresh')}
         >
           <RefreshCw size={10} className={busy ? 'animate-spin' : ''} />
         </button>
@@ -175,15 +179,15 @@ export const WeatherWidget: React.FC<WidgetBodyProps> = ({ size, theme, data, se
             </div>
             {size !== 'small' && fc.daily[0] && (
               <div className="ml-auto text-[10px] text-right" style={{ color: theme.textSecondary }}>
-                <div>En yüksek {fc.daily[0].max}°</div>
-                <div>En düşük {fc.daily[0].min}°</div>
+                <div>{t('weather.high', { n: fc.daily[0].max })}</div>
+                <div>{t('weather.low', { n: fc.daily[0].min })}</div>
               </div>
             )}
           </div>
           {size !== 'small' && (
             <div className="flex gap-3 text-[10px] mt-1" style={{ color: theme.textSecondary }}>
-              <span className="flex items-center gap-0.5"><Wind size={10} /> {fc.wind} km/s</span>
-              <span className="flex items-center gap-0.5"><Droplets size={10} /> %{fc.humidity}</span>
+              <span className="flex items-center gap-0.5"><Wind size={10} /> {t('weather.wind', { n: fc.wind })}</span>
+              <span className="flex items-center gap-0.5"><Droplets size={10} /> {pct(fc.humidity)}</span>
             </div>
           )}
           {size === 'large' && (
@@ -193,7 +197,7 @@ export const WeatherWidget: React.FC<WidgetBodyProps> = ({ size, theme, data, se
                 return (
                   <div key={d.date} className="rounded-lg py-1 text-center" style={{ background: theme.accentBg }}>
                     <div className="text-[9px] font-semibold capitalize" style={{ color: theme.textSecondary }}>
-                      {new Date(d.date).toLocaleDateString('tr-TR', { weekday: 'short' })}
+                      {new Date(d.date).toLocaleDateString(sysLocale(), { weekday: 'short' })}
                     </div>
                     <W size={16} className="mx-auto" style={{ color: theme.accent }} />
                     <div className="text-[10px] font-mono" style={{ color: theme.textPrimary }}>{d.max}° / {d.min}°</div>
@@ -204,7 +208,7 @@ export const WeatherWidget: React.FC<WidgetBodyProps> = ({ size, theme, data, se
           )}
         </>
       ) : (
-        <div className="text-[11px] py-2" style={{ color: theme.textSecondary }}>{busy ? 'Yükleniyor…' : error || '—'}</div>
+        <div className="text-[11px] py-2" style={{ color: theme.textSecondary }}>{busy ? t('common.loading') : error || '—'}</div>
       )}
       {fc && error && <div className="text-[9px] text-red-400 mt-1">{error}</div>}
     </div>

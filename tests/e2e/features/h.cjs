@@ -47,7 +47,7 @@ app.whenReady().then(() => setTimeout(async () => {
     let st = await api(`getRunningStates([{id:'p1', path:${JSON.stringify(ping)}}])`);
     check('çalışıyor durumu gerçek', st.p1 === true, JSON.stringify(st));
     r = await api(`stopApp({id:'p1', path:${JSON.stringify(ping)}, force:false})`);
-    check('zorlamasız kapatma: konsol programı reddederse anlaşılır hata', r.success || /Zorla Kapatma/.test(r.error || ''), JSON.stringify(r));
+    check('zorlamasız kapatma: konsol programı reddederse anlaşılır hata', r.success || /Zorla Kapatma|Force close/.test(r.error || ''), JSON.stringify(r));
     r = await api(`stopApp({id:'p1', path:${JSON.stringify(ping)}, force:true})`);
     await wait(1500);
     st = await api(`getRunningStates([{id:'p1', path:${JSON.stringify(ping)}}])`);
@@ -90,13 +90,13 @@ app.whenReady().then(() => setTimeout(async () => {
     const todayCell = await js(`document.querySelector('[data-testid="calendar-body"] [data-today]')?.innerText`);
     check('takvimde bugün işaretli', todayCell === String(new Date().getDate()), todayCell);
     const sysTxt = await js(`document.querySelector('[data-testid="system-body"]')?.innerText`);
-    check('RAM widget değer gösteriyor', /%\d+[\s\S]*RAM/.test(sysTxt || ''), (sysTxt || '').replace(/\n/g, ' '));
+    check('RAM widget değer gösteriyor', /(%\d+|\d+%)[\s\S]*RAM/.test(sysTxt || ''), (sysTxt || '').replace(/\n/g, ' '));
     const cpuTxt = await js(`document.querySelector('[data-testid="cpu-body"]')?.innerText`);
-    check('CPU widget değer gösteriyor', /%\d+[\s\S]*CPU/.test(cpuTxt || ''), (cpuTxt || '').replace(/\n/g, ' '));
+    check('CPU widget değer gösteriyor', /(%\d+|\d+%)[\s\S]*CPU/.test(cpuTxt || ''), (cpuTxt || '').replace(/\n/g, ' '));
     // GPU okuyucu ilk açılışta ~3-6 sn sürebilir (PowerShell + derleme)
     let gpuTxt = '';
-    for (let i = 0; i < 10 && !/%\d+/.test(gpuTxt); i++) { await wait(1000); gpuTxt = (await js(`document.querySelector('[data-testid="gpu-body"]')?.innerText`)) || ''; }
-    check('GPU widget değer gösteriyor', /%\d+[\s\S]*GPU/.test(gpuTxt), gpuTxt.replace(/\n/g, ' '));
+    for (let i = 0; i < 10 && !/(%\d+|\d+%)/.test(gpuTxt); i++) { await wait(1000); gpuTxt = (await js(`document.querySelector('[data-testid="gpu-body"]')?.innerText`)) || ''; }
+    check('GPU widget değer gösteriyor', /(%\d+|\d+%)[\s\S]*GPU/.test(gpuTxt), gpuTxt.replace(/\n/g, ' '));
     const temps = await js(`[document.querySelector('[data-testid="cpu-temp"]')?.innerText, document.querySelector('[data-testid="gpu-temp"]')?.innerText].join(' | ')`);
     console.log('  (bilgi) sıcaklıklar — CPU | GPU:', temps);
     const powTxt = (await js(`document.querySelector('[data-testid="power-body"]')?.innerText`)) || '';

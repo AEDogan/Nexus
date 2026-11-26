@@ -2,6 +2,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { NexusApp, ThemeConfig } from '../../types';
 import { Play, Power, RotateCw, Star, Edit, FolderOpen, Trash2, Shield } from 'lucide-react';
+import { t } from '../../i18n';
 
 interface ContextMenuProps {
   app: NexusApp;
@@ -121,7 +122,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
           style={{ color: theme.textPrimary }}
         >
           <Play size={14} className="text-emerald-500" />
-          <span>Başlat</span>
+          <span>{t('menu.launch')}</span>
         </button>
 
         <button
@@ -131,7 +132,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
           style={{ color: isRunning ? '#ef4444' : theme.textSecondary }}
         >
           <Power size={14} />
-          <span>Kapat {isRunning ? '(Çalışıyor)' : ''}</span>
+          <span>{t('menu.close')} {isRunning ? t('menu.runningSuffix') : ''}</span>
         </button>
 
         <button
@@ -141,7 +142,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
           style={{ color: theme.textPrimary }}
         >
           <RotateCw size={14} />
-          <span>Yeniden Başlat</span>
+          <span>{t('menu.restart')}</span>
         </button>
 
         <div className="h-px my-1 mx-2" style={{ backgroundColor: theme.cardBorder }} />
@@ -153,7 +154,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
           style={{ color: theme.textPrimary }}
         >
           <Star size={14} className={app.favorite ? "text-amber-500 fill-amber-500" : ""} />
-          <span>{app.favorite ? 'Favorilerden Çıkar' : 'Favorilere Ekle'}</span>
+          <span>{app.favorite ? t('menu.unfav') : t('menu.fav')}</span>
         </button>
 
         <button
@@ -163,7 +164,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
           style={{ color: theme.textPrimary }}
         >
           <Edit size={14} />
-          <span>Uygulama Özellikleri & Etiketler</span>
+          <span>{t('menu.props')}</span>
         </button>
 
         <button
@@ -173,7 +174,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
           style={{ color: theme.textPrimary }}
         >
           <FolderOpen size={14} />
-          <span>Dosya Konumunu Aç</span>
+          <span>{t('menu.openLoc')}</span>
         </button>
 
         <div className="h-px my-1 mx-2" style={{ backgroundColor: theme.cardBorder }} />
@@ -184,7 +185,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
           className="w-full text-left px-4 py-2 text-xs flex items-center gap-3 transition-colors hover:bg-red-500/10 text-red-500"
         >
           <Trash2 size={14} />
-          <span>Kütüphaneden Kaldır</span>
+          <span>{t('menu.remove')}</span>
         </button>
       </div>
     </div>
