@@ -162,3 +162,9 @@ Geçici test/deneme dosyaları `work/` altında (git'e girmez).
 - Partner Center: runFullTrust gerekçesi (ilk metin 1558 karakterdi, sınır 500 → 481 karakterlik kısa metin); 6 dilde Store listing + ekran görüntüleri; tüm bölümler Complete. Kullanıcı "Submit for certification"a bastı (~14:55).
 - Not: tarayıcı aracının dosya yüklemesi çoklu seçimde yalnız ilk dosyayı alıyor; görüntüler tek tek yüklendi. Japonca sayfa yükleme sırasında kaydedildi (4 görüntü).
 - Metinler `store/store_listing_en.md` (runFullTrust gerekçesi dahil) ve yeni `store/store_listing_other_languages.md` içinde.
+
+## 26.11.2026 (5) — Electron 44.11.6, sürüm 1.1.1 hazır
+- Kullanıcı sordu: Electron pakete gömülü, Store'daki 1.1.0 paketi Electron 44.5.1 içeriyor. NEX-008 gönderimden önce hatırlatılmamıştı.
+- `electron@^44.11.5` → 44.11.6 (aynı ana sürüm). NEXUS.exe yeniden kurulumda silindi, electron.exe'den kopyalandı. Sürüm 1.1.1.
+- Doğrulama: build, vitest 46/46, e2e features 31/31, NEXUS açık; `release\NEXUS-1.1.1-store.appx` ve `NEXUS-Setup-1.1.1.exe` üretildi, karartılmış sürüm açıldı.
+- Kullanıcı kararları: 1.1.0 sertifikasyonu iptal edilmez, yayınlanınca 1.1.1 güncelleme olarak gönderilir; widget'lar çalışıyor (NEX-003/010/011 tamam); ilk açılış onay ekranı gerekmez (NEX-016 iptal); Japonca sayfada 4 ekran görüntüsü kalır.

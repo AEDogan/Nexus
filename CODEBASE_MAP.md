@@ -70,7 +70,7 @@ nexus/
 - Testlerin çıktıları (userData, `t/`, `dist/`, ekran görüntüleri) `work/` altına yazılır.
 
 ## Paketleme
-- `scripts/pack.cjs` — tek giriş (`npm run pack` / `node scripts/pack.cjs [nsis|appx|dir] [--no-obfuscate]`): license üret → `npm run build` → `work/pack/app` (dist, electron, public, koffi + package.json) → karartma (`electron/*.cjs`, `dist/assets/index-*.js`) → electron-builder (`directories.app`). Çıktı `release/` (`NEXUS-Setup-<sürüm>.exe`, `NEXUS-<sürüm>-store.appx`, `win-unpacked/`)
+- `scripts/pack.cjs` — tek giriş (`npm run pack` / `node scripts/pack.cjs [nsis|appx|dir] [--no-obfuscate]`): license üret → `npm run build` → `work/pack/app` (dist, electron, public, koffi + package.json) → karartma (`electron/*.cjs`, `dist/assets/index-*.js`) → electron-builder (`directories.app`). Çıktı `release/` (`NEXUS-Setup-<sürüm>.exe`, `NEXUS-<sürüm>-store.appx`, `win-unpacked/`). Electron 44.11.6; `node_modules/electron/dist/NEXUS.exe` electron.exe kopyası (Electron yeniden kurulunca tekrar kopyalanmalı)
 - `electron-builder.json` — `win`: NSIS + appx; `buildResources: build`; `electronFuses`; NSIS 6 dil + `license`; appx (dil, tile, StartupTask); `asarUnpack`: koffi + `@koromix/*`
 - `build/store-identity.json` — Partner Center kimliği (doğrulandı: `DoganSoftware.NexusYourDesktopHub`, "Nexus: Your Desktop Hub", Store ID 9P322GQP0JXC)
 - `scripts/build_license.py` — `legal/*_en.md` → `build/license_en.txt` (NSIS sözleşme sayfası)

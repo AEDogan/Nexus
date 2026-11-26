@@ -1,7 +1,7 @@
 {
   "name": "nexus",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "NEXUS: Your Desktop Hub - app launcher and desktop widgets",
   "author": "Ahmet Ergun Doğan",
   "type": "module",
@@ -34,7 +34,7 @@
     "autoprefixer": "^10.6.1",
     "concurrently": "^10.0.5",
     "cross-env": "^10.1.0",
-    "electron": "^44.5.1",
+    "electron": "^44.11.6",
     "electron-builder": "^26.15.3",
     "javascript-obfuscator": "^5.10.1",
     "jsdom": "^30.1.1",

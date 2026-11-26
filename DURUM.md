@@ -1,9 +1,9 @@
 # NEXUS — DURUM
 
-**Son Güncelleme:** 26 Kasım 2026, 15:00
+**Son Güncelleme:** 26 Kasım 2026, 15:10
 **Klasör:** `C:\Projeler\nexus` (bu projede yalnız bu klasörde çalışılır; geçici dosyalar `work/`)
 **Düzen:** `electron/`, `src/components/{cards,modals,common,widgets}`, `src/data/`, `src/__tests__/`, `tests/e2e/`, `scripts/`. Ayrıntı: `CODEBASE_MAP.md`.
-**Sürüm:** v1.1.0 (React 19 + TypeScript + Vite + Electron 44.5.1, `koffi` 3.3.8)
+**Sürüm:** v1.1.1 (React 19 + TypeScript + Vite + Electron 44.11.6, `koffi` 3.3.8) — Store'daki gönderim 1.1.0 (Electron 44.5.1)
 
 ## Mevcut Durum (26 Kasım 2026, 15:00)
 - **Microsoft Store'a gönderildi (26.11 ~14:55, sertifikasyonda):** "Nexus: Your Desktop Hub", Store ID 9P322GQP0JXC, paket `NEXUS-1.1.0-store.appx` (1.1.0.0, kod karartmalı). Partner Center'daki tüm bölümler Complete; 6 dilde mağaza sayfası; runFullTrust gerekçesi girildi. Yayın ayarı: sertifikasyondan geçince otomatik yayın.
@@ -17,11 +17,10 @@
 - Windows: `npm run build`, vitest 46/46, oxlint 0 hata. Karartılmış `win-unpacked` açıldı. MSIX Partner Center paket doğrulamasından geçti (Validated).
 - Kullanıcı arayüzü onayladı.
 
-## Açık kalanlar (engelleyici değil)
-1. Sertifikasyon sonucu: Microsoft bir sorun bildirirse düzeltilip yeni sürümle (1.1.1.0) yeniden gönderilir.
-2. Japonca mağaza sayfasında 4 ekran görüntüsü var (diğerlerinde 6); istenirse 05–06 eklenir.
-3. NEX-008: Electron güncellemesi (44.5.1 için yüksek seviyeli güvenlik uyarısı) — sonraki sürümde.
-4. Kullanıcı kontrolü bekleyen widget'lar: GPU gücü, ikonlar, CPU / GPU / Güç / RAM (NEX-003, NEX-010, NEX-011).
-5. NEX-016 (ilk açılış onay ekranı) kullanıcı kararıyla ertelendi.
+## Açık kalanlar
+1. **1.1.1 güncellemesi hazır, gönderilmedi:** `release\NEXUS-1.1.1-store.appx` (Electron 44.11.6; 1.1.0 Electron 44.5.1 ile gönderildi). Kullanıcı kararı: 1.1.0 onaylanıp yayınlanınca 1.1.1 güncelleme olarak gönderilecek (Partner Center → yeni gönderim → Packages: 1.1.1 yükle, 1.1.0'ı kaldır → Submit). Mağaza metinleri aynı kalır.
+2. Sertifikasyon sonucu: sorun bildirilirse 1.1.1 ile birlikte düzeltilir.
+
+Kapananlar (26.11, kullanıcı): widget'lar çalışıyor (NEX-003/010/011), ilk açılış onay ekranı gerekmiyor (NEX-016; koşullar Store sayfasında), Japonca sayfada 4 ekran görüntüsü kalacak.
 
 Açık işlerin tamamı ve ayrıntısı: `IS_PLANI.md`.

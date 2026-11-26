@@ -13,16 +13,16 @@ Güncelleme: 26 Kasım 2026 (15:00). Bu dosya NEXUS işlerinin tekil kaydıdır.
 
 | No | İş | Durum | Sıradaki adım |
 |---|---|---|---|
-| NEX-003 | CPU / GPU / RAM widget'ları + sıcaklık | waiting | Kullanıcı kontrolü |
-| NEX-010 | Kart ikonları: yalnız kendi ikonu | waiting | Kullanıcı kontrolü |
-| NEX-011 | Güç tüketimi widget'ı | waiting | GPU gücü düzeltmesi sonrası kullanıcı kontrolü |
+| NEX-003 | CPU / GPU / RAM widget'ları + sıcaklık | tamam | Kullanıcı kontrol etti (26.11) |
+| NEX-010 | Kart ikonları: yalnız kendi ikonu | tamam | Kullanıcı kontrol etti (26.11) |
+| NEX-011 | Güç tüketimi widget'ı | tamam | Kullanıcı kontrol etti (26.11) |
 | NEX-012 | Git commit (20 Ekim'den beri birikenler) | tamam | Kullanıcı commit etti (26.11 00:41) |
-| NEX-008 | Electron güncellemesi + bağımlılık açıkları | todo | NEXUS.exe yedeği, sonra güncelleme |
+| NEX-008 | Electron güncellemesi + bağımlılık açıkları | waiting | 44.11.6'ya geçildi, 1.1.1 paketi hazır; Store'a 1.1.0 yayınlanınca gönderilecek |
 | NEX-004 | Microsoft Store (MSIX) yayını | waiting | Gönderildi (26.11 ~14:55); sertifikasyon sonucu bekleniyor |
 | NEX-013 | Web sitesi + yasal metinler (GitHub Pages) | tamam | Yayında: aedogan.github.io/nexus-site/ |
 | NEX-014 | 6 dil desteği (EN varsayılan) | tamam | Kullanıcı onayladı (26.11) |
 | NEX-015 | NSIS kurulum: EN varsayılan + sözleşme onay sayfası | waiting | Paket üretildi; kullanıcı kurulumu denesin |
-| NEX-016 | İlk açılış onay ekranı | ertelendi | Kullanıcı kararı: şimdilik yalnız Store yöntemi |
+| NEX-016 | İlk açılış onay ekranı | iptal | Kullanıcı kararı: gerek yok, koşullar Store sayfasında |
 | NEX-017 | Store mağaza sayfası: metin + ekran görüntüleri | tamam | 6 dil Partner Center'da (ja'da 4 görüntü) |
 | NEX-018 | Tema okunabilirliği + Ayarlar sadeleştirme | tamam | Kullanıcı onayladı (26.11) |
 | NEX-019 | Kod karartma (yalnız paket kopyası) | tamam | Store paketi karartmalı gönderildi |
@@ -121,7 +121,10 @@ Güncelleme: 26 Kasım 2026 (15:00). Bu dosya NEXUS işlerinin tekil kaydıdır.
 - **Durum:** todo
 - **Not:** Electron 44.5.1 için yüksek seviyeli uyarı var. Dev bağımlılıklarda 15 açık var; `npm audit fix` ile sürüm kırmadan düzeliyor.
 - **Dikkat:** Kullanıcının NEXUS'u `node_modules\electron\dist\NEXUS.exe` ile açılıyor. Electron yeniden kurulursa bu dosya silinir. Yedek: `work\NEXUS.exe.yedek` (25.11.2026). Kalıcı çözüm: otomatik başlatmayı kurulu sürüme taşımak.
-- **Sıradaki Tek Adım:** Güncel Electron sürümünü ve kırıcı değişiklikleri araştır, kullanıcıya sun.
+- **26.11.2026 15:05:** Store'a 1.1.0 Electron 44.5.1 ile gönderildi; bu iş gönderimden önce kullanıcıya hatırlatılmadı (Claude hatası). Aynı ana sürümde 44.11.6'ya geçildi (`npm i -D electron@^44.11.5`; kırıcı değişiklik yok). `node_modules\electron\dist\NEXUS.exe` yeniden kuruluşta silindi → `electron.exe`'den kopyalandı (kısayol ve otomatik başlatma bu adı kullanır). Sürüm 1.1.1. Doğrulama: build, vitest 46/46, e2e features 31/31, NEXUS yeniden açıldı; `node scripts/pack.cjs` → `release\NEXUS-1.1.1-store.appx` + `NEXUS-Setup-1.1.1.exe`, karartılmış win-unpacked açıldı.
+- **Kullanıcı kararı:** mevcut sertifikasyon iptal edilmeyecek; 1.1.0 yayınlanınca 1.1.1 güncelleme olarak gönderilecek.
+- **Kalan:** dev bağımlılık açıkları (`npm audit`) — paket içine girmez.
+- **Sıradaki Tek Adım:** 1.1.0 yayınlanınca Partner Center'da yeni gönderim, 1.1.1 paketi.
 
 ### NEX-004 — Microsoft Store (MSIX) yayını
 - **Durum:** todo
