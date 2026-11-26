@@ -168,3 +168,6 @@ Geçici test/deneme dosyaları `work/` altında (git'e girmez).
 - `electron@^44.11.5` → 44.11.6 (aynı ana sürüm). NEXUS.exe yeniden kurulumda silindi, electron.exe'den kopyalandı. Sürüm 1.1.1.
 - Doğrulama: build, vitest 46/46, e2e features 31/31, NEXUS açık; `release\NEXUS-1.1.1-store.appx` ve `NEXUS-Setup-1.1.1.exe` üretildi, karartılmış sürüm açıldı.
 - Kullanıcı kararları: 1.1.0 sertifikasyonu iptal edilmez, yayınlanınca 1.1.1 güncelleme olarak gönderilir; widget'lar çalışıyor (NEX-003/010/011 tamam); ilk açılış onay ekranı gerekmez (NEX-016 iptal); Japonca sayfada 4 ekran görüntüsü kalır.
+
+## 26.11.2026 (6) — Sertifikasyon planı
+- Kullanıcı: sertifikasyon reddedilirse düzeltme fırsatı. Plan IS_PLANI NEX-004'e yazıldı (onay → 1.1.1 güncelleme; ret → düzelt, 1.1.2, aynı gönderimde yeniden gönder).

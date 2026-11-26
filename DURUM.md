@@ -1,6 +1,6 @@
 # NEXUS — DURUM
 
-**Son Güncelleme:** 26 Kasım 2026, 15:10
+**Son Güncelleme:** 26 Kasım 2026, 17:00
 **Klasör:** `C:\Projeler\nexus` (bu projede yalnız bu klasörde çalışılır; geçici dosyalar `work/`)
 **Düzen:** `electron/`, `src/components/{cards,modals,common,widgets}`, `src/data/`, `src/__tests__/`, `tests/e2e/`, `scripts/`. Ayrıntı: `CODEBASE_MAP.md`.
 **Sürüm:** v1.1.1 (React 19 + TypeScript + Vite + Electron 44.11.6, `koffi` 3.3.8) — Store'daki gönderim 1.1.0 (Electron 44.5.1)
@@ -19,7 +19,7 @@
 
 ## Açık kalanlar
 1. **1.1.1 güncellemesi hazır, gönderilmedi:** `release\NEXUS-1.1.1-store.appx` (Electron 44.11.6; 1.1.0 Electron 44.5.1 ile gönderildi). Kullanıcı kararı: 1.1.0 onaylanıp yayınlanınca 1.1.1 güncelleme olarak gönderilecek (Partner Center → yeni gönderim → Packages: 1.1.1 yükle, 1.1.0'ı kaldır → Submit). Mağaza metinleri aynı kalır.
-2. Sertifikasyon sonucu: sorun bildirilirse 1.1.1 ile birlikte düzeltilir.
+2. Sertifikasyon reddedilirse: sorun düzeltilir, sürüm 1.1.2 yapılır, yeni paket (Electron 44.11.6 dahil) aynı gönderimde 1.1.0 yerine yüklenip yeniden gönderilir. Ayrıntı IS_PLANI NEX-004.
 
 Kapananlar (26.11, kullanıcı): widget'lar çalışıyor (NEX-003/010/011), ilk açılış onay ekranı gerekmiyor (NEX-016; koşullar Store sayfasında), Japonca sayfada 4 ekran görüntüsü kalacak.
 
