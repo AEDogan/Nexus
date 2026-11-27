@@ -61,8 +61,8 @@ function stage() {
     const src = path.join(ROOT, 'node_modules', mod);
     if (fs.existsSync(src)) fs.cpSync(src, path.join(STAGE, 'node_modules', mod), { recursive: true });
   }
-  // koffi kaynak/derleme klasörleri pakete gerekmez
-  rm(path.join(STAGE, 'node_modules', 'koffi', 'src'));
+  // koffi derleme/belge klasörleri pakete gerekmez. DİKKAT: koffi/src SİLİNMEZ — koffi 3.x index.cjs
+  // çalışma anında ./src/koffi/index.cjs'i yükler; silindiğinde tüm paketli sürümlerde sensörler ölüydü (27.11.2026).
   rm(path.join(STAGE, 'node_modules', 'koffi', 'vendor'));
   rm(path.join(STAGE, 'node_modules', 'koffi', 'doc'));
 

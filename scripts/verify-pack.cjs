@@ -28,7 +28,17 @@ function freePort() {
 
 function extractAppx(appx, dir) {
   fs.rmSync(dir, { recursive: true, force: true });
-  execFileSync('python', ['-I', '-c', 'import zipfile,sys; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])', appx, dir]);
+  // appx içindeki adlar URL kodludur (@ -> %40); Windows kurarken çözer, burada da çözülür.
+  const py = [
+    'import zipfile,sys,os,urllib.parse',
+    'z=zipfile.ZipFile(sys.argv[1])',
+    'for i in z.infolist():',
+    '  n=urllib.parse.unquote(i.filename)',
+    '  if n.endswith("/"): continue',
+    '  p=os.path.join(sys.argv[2],*n.split("/")); os.makedirs(os.path.dirname(p),exist_ok=True)',
+    '  open(p,"wb").write(z.read(i))'
+  ].join('\n');
+  execFileSync('python', ['-I', '-c', py, appx, dir]);
   const exe = path.join(dir, 'app', 'NEXUS.exe');
   if (!fs.existsSync(exe)) throw new Error(`appx içinde app\\NEXUS.exe yok: ${appx}`);
   return exe;
@@ -70,6 +80,12 @@ async function check(exe, name) {
       returnByValue: true
     });
     const dom = JSON.parse(ev.result?.value || '{}');
+    // Sensörler (koffi): paketli sürümde yerel modül yüklenmezse CPU/GPU/Güç widget'ları sessizce boş kalır.
+    const sensorExpr = `(async () => { let s = null; for (let i = 0; i < 8 && !(s && s.gpus && s.gpus.length); i++) {
+      s = await window.electronAPI.getSensorStats(); await new Promise(r => setTimeout(r, 1000)); }
+      return JSON.stringify(s ? { gpus: (s.gpus || []).map(g => g.name), cpuW: s.power && s.power.cpuW } : null); })()`;
+    const sv = await send('Runtime.evaluate', { expression: sensorExpr, awaitPromise: true, returnByValue: true });
+    const sensors = JSON.parse(sv.result?.value || 'null');
     const shot = await send('Page.captureScreenshot', { format: 'png' });
     if (shot.data) fs.writeFileSync(path.join(OUT, `${name}.png`), Buffer.from(shot.data, 'base64'));
     ws.close();
@@ -77,7 +93,8 @@ async function check(exe, name) {
     if (loadFail) result.reason = 'arayüz dosyası yüklenemedi (ERR_FILE_NOT_FOUND)';
     else if (!dom.root || dom.root < 500 || !dom.text) result.reason = `arayüz çizilmedi (#root ${dom.root || 0} karakter, metin ${dom.text || 0})`;
     else if (errors.length) result.reason = 'sayfa hatası: ' + errors.slice(0, 3).join(' | ');
-    else result = { ok: true, reason: `arayüz çizildi (#root ${dom.root} karakter)` };
+    else if (!sensors || !sensors.gpus.length) result.reason = 'sensörler veri vermiyor (koffi yüklenmedi mi?) — CPU/GPU/Güç widget\'ları boş kalır';
+    else result = { ok: true, reason: `arayüz çizildi (#root ${dom.root} karakter); sensörler: ${sensors.gpus.join(', ')}` };
   } catch (e) {
     result.reason = e.message;
   } finally {
