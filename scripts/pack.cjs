@@ -6,7 +6,7 @@
 //   node scripts/pack.cjs dir        -> yalnız klasör (release/win-unpacked; hızlı deneme)
 //   --no-obfuscate                   -> karartmasız (hata ayıklama için)
 //
-// Akış: build/license_en.txt (legal/) -> npm run build -> work/pack/app (dist, electron, public, koffi)
+// Akış: build/license_en.txt (legal/) -> npm run build -> ../work/pack/app (proje çatısındaki work/; dist, electron, public, koffi)
 //       -> javascript-obfuscator (electron/*.cjs, dist/assets/index-*.js) -> electron-builder (directories.app).
 // Kimlik (Partner Center > Product identity) build/store-identity.json'dan okunur.
 'use strict';
@@ -15,7 +15,7 @@ const path = require('path');
 const { execSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
-const STAGE = path.join(ROOT, 'work', 'pack', 'app');
+const STAGE = path.join(ROOT, '..', 'work', 'pack', 'app'); // Nexus Projesi\work (26.11 klasör düzeni)
 const args = process.argv.slice(2);
 const obfuscate = !args.includes('--no-obfuscate');
 const which = args.find((a) => !a.startsWith('--')) || 'all';
@@ -128,6 +128,13 @@ async function main() {
     config: builderConfig()
   });
   log('üretildi:\n' + files.map((f) => '  ' + path.relative(ROOT, f)).join('\n'));
+
+  // Zorunlu paket doğrulaması (27.11.2026): paket ilk açılış gibi açılır, arayüz çizilmezse paketleme BAŞARISIZ.
+  const toVerify = [path.join(ROOT, 'release', 'win-unpacked', 'NEXUS.exe'), ...files.filter((f) => /\.appx$/i.test(f))]
+    .filter((f) => fs.existsSync(f));
+  const ok = await require('./verify-pack.cjs').verify(toVerify);
+  if (!ok) throw new Error('PAKET DOĞRULAMASI KALDI — bu paket gönderilmez. Ayrıntı: ../work/pack/dogrulama/');
+  log('paket doğrulaması geçti (ekran görüntüleri ../work/pack/dogrulama/)');
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });

@@ -1,26 +1,30 @@
 # NEXUS — DURUM
 
-**Son Güncelleme:** 26 Kasım 2026, 17:00
-**Klasör:** `C:\Projeler\nexus` (bu projede yalnız bu klasörde çalışılır; geçici dosyalar `work/`)
+**Son Güncelleme:** 26 Kasım 2026, 17:20
+**Klasör:** `C:\Projeler\Nexus Projesi\` — kod deposu `nexus\` (bu dosya), geçici dosyalar `work\`, görseller ve video `media\`. Dizin: `..\BENIOKU.md`. (26.11 17:15'te `C:\Projeler\nexus`'tan taşındı; günlük `..\work\tasima_2026-11-26.log`)
 **Düzen:** `electron/`, `src/components/{cards,modals,common,widgets}`, `src/data/`, `src/__tests__/`, `tests/e2e/`, `scripts/`. Ayrıntı: `CODEBASE_MAP.md`.
 **Sürüm:** v1.1.1 (React 19 + TypeScript + Vite + Electron 44.11.6, `koffi` 3.3.8) — Store'daki gönderim 1.1.0 (Electron 44.5.1)
 
 ## Mevcut Durum (26 Kasım 2026, 15:00)
 - **Microsoft Store'a gönderildi (26.11 ~14:55, sertifikasyonda):** "Nexus: Your Desktop Hub", Store ID 9P322GQP0JXC, paket `NEXUS-1.1.0-store.appx` (1.1.0.0, kod karartmalı). Partner Center'daki tüm bölümler Complete; 6 dilde mağaza sayfası; runFullTrust gerekçesi girildi. Yayın ayarı: sertifikasyondan geçince otomatik yayın.
 - Kod GitHub'da (private `AEDogan/Nexus`, commit 62c7cf1). Bu belgelerdeki son güncelleme ayrıca commit edilmeli.
-- **Çalıştırıcı:** `work\runner\CALISTIRICI.cmd` açıkken Claude bilgisayarda derleme/test/paketleme yapar.
-- Günlük NEXUS: `OneDrive\Masaüstü\kısayollar\AI tech\NEXUS.lnk` → `node_modules\electron\dist\NEXUS.exe "C:\Projeler\nexus"`. Kod değişince `npm run build` + yeniden aç.
+- **Çalıştırıcı:** `..\work\runner\CALISTIRICI.cmd` (işleri depo kökünde çalıştırır) açıkken Claude bilgisayarda derleme/test/paketleme yapar.
+- Günlük NEXUS: `OneDrive\Masaüstü\kısayollar\AI tech\NEXUS.lnk` → `node_modules\electron\dist\NEXUS.exe "C:\Projeler\Nexus Projesi\nexus"` (kısayollar ve HKCU Run 26.11'de yeni yola çevrildi). Kod değişince `npm run build` + yeniden aç.
 - Paketleme: `node scripts/pack.cjs` (NSIS + MSIX, yalnız paket kopyası karartılır). Store kimliği `build\store-identity.json` (doğrulandı).
-- Store metinleri: `store/store_listing_en.md` (+ runFullTrust gerekçesi), `store/store_listing_other_languages.md`.
+- Store metinleri: `store/store_listing_en.md` (+ runFullTrust gerekçesi), `store/store_listing_other_languages.md`. Ekran görüntüleri `..\media\screenshots\`.
+- **Tanıtım videosu hazır (26.11):** Instagram Reels, İngilizce, `..\media\video\NEXUS_reel_en_seslendirmeli.mp4` ("Get it on the Microsoft Store" içerir → Store'da yayına girince paylaşılmalı).
 
 ## Son Doğrulama (26 Kasım 2026)
 - Windows: `npm run build`, vitest 46/46, oxlint 0 hata. Karartılmış `win-unpacked` açıldı. MSIX Partner Center paket doğrulamasından geçti (Validated).
 - Kullanıcı arayüzü onayladı.
 
 ## Açık kalanlar
-1. **1.1.1 güncellemesi hazır, gönderilmedi:** `release\NEXUS-1.1.1-store.appx` (Electron 44.11.6; 1.1.0 Electron 44.5.1 ile gönderildi). Kullanıcı kararı: 1.1.0 onaylanıp yayınlanınca 1.1.1 güncelleme olarak gönderilecek (Partner Center → yeni gönderim → Packages: 1.1.1 yükle, 1.1.0'ı kaldır → Submit). Mağaza metinleri aynı kalır.
+0. **27.11 ACİL — Store 1.1.0 başka PC'lerde pencere göstermiyor.** Electron sigortası `grantFileProtocolExtraPrivileges` kapalıydı → arayüz yüklenmiyor, saydam pencere görünmüyor. Düzeltildi: `release\NEXUS-1.1.2-store.appx` (paketin içindeki exe sıfır profille açıldı, arayüz çizildi). Partner Center'a **1.1.2** güncellemesi gönderilmeli (1.1.1 artık gönderilmez). Ayrıntı LOG 27.11.
+1. **(Yerini 1.1.2 aldı)** 1.1.1 güncellemesi hazır, gönderilmedi: `release\NEXUS-1.1.1-store.appx` (Electron 44.11.6; 1.1.0 Electron 44.5.1 ile gönderildi). Kullanıcı kararı: 1.1.0 onaylanıp yayınlanınca 1.1.1 güncelleme olarak gönderilecek (Partner Center → yeni gönderim → Packages: 1.1.1 yükle, 1.1.0'ı kaldır → Submit). Mağaza metinleri aynı kalır.
 2. Sertifikasyon reddedilirse: sorun düzeltilir, sürüm 1.1.2 yapılır, yeni paket (Electron 44.11.6 dahil) aynı gönderimde 1.1.0 yerine yüklenip yeniden gönderilir. Ayrıntı IS_PLANI NEX-004.
 
 Kapananlar (26.11, kullanıcı): widget'lar çalışıyor (NEX-003/010/011), ilk açılış onay ekranı gerekmiyor (NEX-016; koşullar Store sayfasında), Japonca sayfada 4 ekran görüntüsü kalacak.
+
+3. **Commit gerekli** (yeni yerde build, vitest 46/46, e2e 31/31 doğrulandı): klasör taşıması sonrası `store/screenshots/` ve `Claude outputs/` depodan çıktı (artık `..\media\`), yol düzeltmeleri (`scripts/pack.cjs`, `tests/e2e/*/h.cjs`, `scripts/generate_nexus_ico.py`) ve belgeler commit edilmedi.
 
 Açık işlerin tamamı ve ayrıntısı: `IS_PLANI.md`.

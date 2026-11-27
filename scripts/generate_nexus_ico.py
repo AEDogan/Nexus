@@ -1,3 +1,4 @@
+import os
 import math
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -91,11 +92,11 @@ def create_nexus_prism_icon():
     img.alpha_composite(facets_img)
 
     # Save PNG (512x512)
-    png_path = r"C:\Projeler\nexus\public\nexus_icon.png"
+    png_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "public", "nexus_icon.png")
     img.save(png_path, "PNG")
 
     # Save Multi-Resolution ICO
-    ico_path = r"C:\Projeler\nexus\public\nexus_icon.ico"
+    ico_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "public", "nexus_icon.ico")
     icon_sizes = [(256, 256), (128, 128), (64, 64), (48, 48), (32, 32), (16, 16)]
     img.save(ico_path, format="ICO", sizes=icon_sizes)
 

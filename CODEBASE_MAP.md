@@ -1,6 +1,16 @@
 # nexus — Dosya / Kod Haritası
 
-Güncelleme: 2026-11-26 13:45 (6 dil; `src/data/contrast.ts`; `build/`; `scripts/pack.cjs`, `scripts/build_license.py`; `work/runner/`).
+Güncelleme: 2026-11-26 17:20 (klasör düzeni: depo `Nexus Projesi\nexus`; `work/` ve `media/` depo dışında, proje çatısında).
+
+## Proje çatısı (`C:\Projeler\Nexus Projesi\`)
+```
+Nexus Projesi/
+├─ BENIOKU.md   dizin
+├─ nexus/       bu depo (git: AEDogan/Nexus)
+├─ work/        geçici çıktılar (git dışı): runner/ (çalıştırıcı), pack/app (karartılmış paket kopyası), dist/ ve ud-* (e2e), yedek/, tasima_2026-11-26.log
+└─ media/       tanıtım malzemesi: screenshots/ (6 Store görüntüsü + README, s_en.png), video/ (Instagram Reels; BENIOKU.md, seslendirme/, kaynak/)
+```
+Depo içinden bu klasörlere `..\work`, `..\media` ile erişilir.
 Amaç: ilgili dizini seç, dar arama yap, yalnız gerekli kod aralıklarını oku.
 
 ## Klasör düzeni
@@ -13,15 +23,14 @@ nexus/
 ├─ build/         paketleme kaynakları (buildResources): appx/ görselleri, appx-extensions.xml (StartupTask), license_en.txt (üretilir), store-identity.json
 ├─ docs/          web sitesi (GitHub Pages; scripts/build_site.py üretir)
 ├─ legal/         yasal metinlerin tek kaynağı (Privacy, Terms, KVKK, Kullanım Koşulları; .md)
-├─ store/         Microsoft Store mağaza sayfası metinleri ve ekran görüntüleri (pakete ve siteye girmez)
+├─ store/         Microsoft Store mağaza sayfası metinleri (pakete ve siteye girmez; görüntüler ..\media\screenshots)
 ├─ scripts/       yardımcı betikler (pakete girmez)
 ├─ src/           arayüz (React)
 │  ├─ components/cards | modals | common | widgets
 │  ├─ i18n/       arayüz dilleri (en, tr, de, zh-CN, pt-BR, ja; anahtarlar en.ts'te)
 │  ├─ data/       temalar, ilk veri
 │  └─ __tests__/  birim testleri (vitest)
-├─ tests/e2e/     canlı Electron testleri
-└─ work/          geçici çıktılar (git dışı): runner/ (çalıştırıcı: CALISTIRICI.cmd, runner.ps1, inbox/outbox/done), pack/app (karartılmış paket kopyası), yedek/
+└─ tests/e2e/     canlı Electron testleri
 ```
 
 ## Durum ve plan belgeleri (kökte)
@@ -61,16 +70,16 @@ nexus/
 ## Microsoft Store mağaza sayfası (`store/`)
 - `store/store_listing_en.md` — Partner Center Store listings (English): Description, Short description, App features, Search terms, adresler, runFullTrust gerekçesi
 - `store/store_listing_other_languages.md` — tr, de, zh-CN, pt-BR, ja mağaza metinleri (26.11 Partner Center'a girildi)
-- `store/screenshots/` — 6 mağaza ekran görüntüsü (PNG 1920×1080, İngilizce, demo verisi; `05_themes` 26.11 yeni Ayarlar ekranıyla) + `README.md` (sıra ve altyazılar)
+- `..\media\screenshots\` — 6 mağaza ekran görüntüsü (PNG 1920×1080, İngilizce, demo verisi; `05_themes` 26.11 yeni Ayarlar ekranıyla) + `README.md` (sıra ve altyazılar)
 
 ## Testler
 - `src/__tests__/` — `App.test.tsx` (dili `tr` ayarlar), `i18n.test.tsx` (dil eşleme, ilk açılış dili, 6 sözlük eşliği ve yer tutucular, kategori taşıma, İngilizce ekran), `contrast.test.ts` (tema okunabilirliği), `SecurityAbuse.test.ts` (yollar proje köküne göre); test verisi `src/__tests__/fixtures/testData.ts` (pakete girmez). Çalıştırma: `npx vitest run`
 - `tests/e2e/launch/h.cjs` — başlatma/kaydırma testi; `npx electron tests\e2e\launch`
-- `tests/e2e/features/h.cjs` — özellik + widget testi (gizli pencere, ayrı userData); önce `npx vite build --outDir work/dist`, sonra `npx electron tests\e2e\features`
-- Testlerin çıktıları (userData, `t/`, `dist/`, ekran görüntüleri) `work/` altına yazılır.
+- `tests/e2e/features/h.cjs` — özellik + widget testi (gizli pencere, ayrı userData); önce `npx vite build --outDir ../work/dist`, sonra `npx electron tests\e2e\features`
+- Testlerin çıktıları (userData, `t/`, `dist/`, ekran görüntüleri) `..\work\` altına yazılır (`WORK = ROOT/../work`).
 
 ## Paketleme
-- `scripts/pack.cjs` — tek giriş (`npm run pack` / `node scripts/pack.cjs [nsis|appx|dir] [--no-obfuscate]`): license üret → `npm run build` → `work/pack/app` (dist, electron, public, koffi + package.json) → karartma (`electron/*.cjs`, `dist/assets/index-*.js`) → electron-builder (`directories.app`). Çıktı `release/` (`NEXUS-Setup-<sürüm>.exe`, `NEXUS-<sürüm>-store.appx`, `win-unpacked/`). Electron 44.11.6; `node_modules/electron/dist/NEXUS.exe` electron.exe kopyası (Electron yeniden kurulunca tekrar kopyalanmalı)
+- `scripts/pack.cjs` — tek giriş (`npm run pack` / `node scripts/pack.cjs [nsis|appx|dir] [--no-obfuscate]`): license üret → `npm run build` → `../work/pack/app` (dist, electron, public, koffi + package.json) → karartma (`electron/*.cjs`, `dist/assets/index-*.js`) → electron-builder (`directories.app`). Çıktı `release/` (`NEXUS-Setup-<sürüm>.exe`, `NEXUS-<sürüm>-store.appx`, `win-unpacked/`). Electron 44.11.6; `node_modules/electron/dist/NEXUS.exe` electron.exe kopyası (Electron yeniden kurulunca tekrar kopyalanmalı)
 - `electron-builder.json` — `win`: NSIS + appx; `buildResources: build`; `electronFuses`; NSIS 6 dil + `license`; appx (dil, tile, StartupTask); `asarUnpack`: koffi + `@koromix/*`
 - `build/store-identity.json` — Partner Center kimliği (doğrulandı: `DoganSoftware.NexusYourDesktopHub`, "Nexus: Your Desktop Hub", Store ID 9P322GQP0JXC)
 - `scripts/build_license.py` — `legal/*_en.md` → `build/license_en.txt` (NSIS sözleşme sayfası)
@@ -82,4 +91,7 @@ nexus/
 - `package.json` (scriptler: `dev`, `dev:vite`, `dev:electron`, `build`, `build:setup`, `dist`, `lint`, `preview`), `vite.config.ts` (vitest ayarı dahil), `tsconfig*.json`, `tailwind.config.js`, `postcss.config.js`, `.oxlintrc.json`, `index.html`
 
 ## Arama sınırları
-- Varsayılan kapsam dışı: `.git/`, `dist/`, `node_modules/`, `release/`, `work/`
+- Varsayılan kapsam dışı: `.git/`, `dist/`, `node_modules/`, `release/`, `..\work\`, `..\media\`
+
+## Tanıtım videosu (`..\media\video\`)
+- `NEXUS_reel_en_seslendirmeli.mp4` (asıl, 36,5 sn, 1080×1920), `NEXUS_reel_en_sessiz.mp4`; `seslendirme/` ElevenLabs 01–08 + `METIN.md`; `kaynak/` (render.py, music*.py, shoot.mjs/icons.mjs: açık tema Arctic Crystal demo görüntüleri). Ayrıntı `..\media\video\BENIOKU.md`

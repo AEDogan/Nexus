@@ -2,7 +2,7 @@
 
 Partner Center → NEXUS: Your Desktop Hub → Store listings → English (United States).
 Zorunlu: Description + en az 1 ekran görüntüsü (PNG, en az 1366×768, en fazla 10).
-Ekran görüntüleri: `store/screenshots/` (1920×1080, demo verisi; kişisel bilgi yok).
+Ekran görüntüleri: `..\media\screenshots\` (Nexus Projesi\media\screenshots) (1920×1080, demo verisi; kişisel bilgi yok).
 Metinler yalnız uygulamada gerçekten olan özellikleri anlatır. Uygulama değişirse burası da güncellenir.
 
 ## Product name
@@ -53,7 +53,7 @@ No account, no ads, no telemetry
 app launcher · desktop widgets · system monitor · CPU temperature · GPU monitor · power meter · productivity
 
 ## Screenshot captions (her ekran görüntüsünün altına, isteğe bağlı)
-Dosya adları ve açıklamaları: `store/screenshots/README.md`.
+Dosya adları ve açıklamaları: `..\media\screenshots\README.md`.
 
 ## Bağlantılar
 - Privacy policy: https://aedogan.github.io/nexus-site/privacy-policy/

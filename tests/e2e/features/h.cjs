@@ -7,7 +7,7 @@ const { execFileSync } = require('child_process');
 const electron = require('electron');
 const { app } = electron;
 const ROOT = path.resolve(__dirname, '..', '..', '..'); // tests/e2e/<ad> → proje kökü
-const WORK = path.join(ROOT, 'work'); // test çıktıları (git dışı)
+const WORK = path.join(ROOT, '..', 'work'); // test çıktıları: Nexus Projesi\work (git dışı)
 app.setPath('userData', path.join(WORK, 'ud-features'));
 const DIST = 'file:///' + path.join(WORK, 'dist', 'index.html').replace(/\\/g, '/');
 

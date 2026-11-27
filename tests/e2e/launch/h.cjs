@@ -7,7 +7,7 @@ const fs = require('fs');
 const electron = require('electron');
 const { app } = electron;
 const ROOT = path.resolve(__dirname, '..', '..', '..'); // tests/e2e/<ad> → proje kökü
-const WORK = path.join(ROOT, 'work'); // test çıktıları (git dışı)
+const WORK = path.join(ROOT, '..', 'work'); // test çıktıları: Nexus Projesi\work (git dışı)
 const isDev = process.env.NODE_ENV === 'development';
 app.setPath('userData', path.join(WORK, isDev ? 'ud-dev' : 'ud-prod'));
 const DIST = 'file:///' + path.join(WORK, 'dist', 'index.html').replace(/\\/g, '/');
