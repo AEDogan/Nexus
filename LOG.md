@@ -3,6 +3,9 @@
 Kısa, tarihli kayıtlar. Ayrıntılı açık işler `IS_PLANI.md`, güncel özet `DURUM.md`.
 Geçici test/deneme dosyaları `work/` altında (git'e girmez).
 
+## 2026-12-14 (TSİ) — Web sitesi indir düğmesi Store'a bağlandı
+- `build_site.py` (EN/TR): tıklanmayan "Coming soon" yazısı → "Download free" / "Ücretsiz indir" düğmesi, https://apps.microsoft.com/detail/9P322GQP0JXC. `nexus-site` deposuna yayınlandı (yerel klon `work/nexus-site`).
+
 ## 2026-12-13 21:30 (TSİ) — NEX-024 Ada kategori ve geçiş güncellemesi
 - Ayırıcı yukarı taşındı. Önceki, seçili ve sonraki kategori birlikte görünür. Widget ve kısayol geçişleri yönlü kayıp solma animasyonu kullanır.
 - Derleme geçti, birim 53/53, son Electron koşusu 54/54. Gizli pencere ekran görüntüsü `UnknownVizError` verdi. Açık Nexus yeniden başlatılmadı.

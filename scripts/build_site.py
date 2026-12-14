@@ -62,7 +62,7 @@ section.f{padding:88px 0}.h2{font-family:"Segoe UI Variable Display","Segoe UI",
 .dark{background:var(--night);color:#fff}.dark .sub{color:#9fb6c3}
 .car{width:100%;height:560px;border:0;border-radius:24px;display:block}
 .cta{text-align:center;padding:90px 0;background:linear-gradient(180deg,#0a1b28,#06121c)}
-.soon{cursor:default}.cta .h2{color:#fff}.cta .sub{color:#a9bfcb}.cta .s{margin-left:10px}
+.cta .h2{color:#fff}.cta .sub{color:#a9bfcb}.cta .s{margin-left:10px}
 footer{background:#040c13;color:#6f8794;font-size:12.5px;padding:26px 0}
 footer .w{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px 24px;line-height:1.6}footer a{color:#9bb3bf;text-decoration:none;margin-left:18px}
 @media(max-width:560px){.car{height:520px}}
@@ -110,7 +110,7 @@ T = {
         ('Gaming','Watch GPU and power','See temperature, usage and watts while you play, without alt-tabbing.'),
         ('Evening','Close everything','Stop running apps from their cards before you shut down.')],
   wh='Widgets and features', ws='Drag or use the arrows to browse.', car='features/index.html', cart='NEXUS widgets and features',
-  ch='Try NEXUS today', cs='Free for Windows 10 and 11.', cb='Coming soon to Microsoft Store',
+  ch='Try NEXUS today', cs='Free on the Microsoft Store, for Windows 10 and 11.', cb='Download free',
   foot='© 2026 NEXUS · Ahmet Ergun Doğan. All rights reserved.',
   legal=[('privacy-policy/index.html','Privacy Policy'),('terms-of-use/index.html','Terms of Use'),('kvkk/index.html','KVKK (TR)'),('kullanim-kosullari/index.html','Kullanım Koşulları (TR)')],
  ),
@@ -137,7 +137,7 @@ T = {
         ('Oyunda','GPU ve gücü izle','Oynarken sıcaklığı, kullanımı ve watt değerini oyundan çıkmadan gör.'),
         ('Akşam','Hepsini kapat','Bilgisayarı kapatmadan önce çalışan uygulamaları kartlarından kapat.')],
   wh='Widget\'lar ve özellikler', ws='Sürükle ya da oklarla gez.', car='../features/index.html?lang=tr', cart='NEXUS widget\'ları ve özellikleri',
-  ch='NEXUS\'u bugün dene', cs='Windows 10 ve 11 için ücretsiz.', cb='Yakında Microsoft Store\'da',
+  ch='NEXUS\'u bugün dene', cs='Windows 10 ve 11 için Microsoft Store\'da, ücretsiz.', cb='Ücretsiz indir',
   foot='© 2026 NEXUS · Ahmet Ergun Doğan. Tüm hakları saklıdır.',
   legal=[('kvkk/index.html','KVKK Aydınlatma Metni'),('kullanim-kosullari/index.html','Kullanım Koşulları'),('privacy-policy/index.html','Privacy Policy'),('terms-of-use/index.html','Terms of Use')],
  ),
@@ -194,7 +194,7 @@ def page(t, base):
 
 <div class="cta" id="download"><div class="w">
 <h2 class="h2">{t['ch']}</h2><p class="sub">{t['cs']}</p>
-<span class="btn p soon">{t['cb']}</span>
+<a class="btn p" href="https://apps.microsoft.com/detail/9P322GQP0JXC">{t['cb']}</a>
 </div></div>
 
 <footer><div class="w"><span>{t['foot']}</span><span>{legal}</span></div></footer>
