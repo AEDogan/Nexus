@@ -212,7 +212,9 @@ describe('NEXUS Comprehensive User Interaction Tests', () => {
     ];
 
     // Tema listesi açılır-kapanır (varsayılan kapalı)
+    expect(screen.getByTestId('active-theme-preview')).toBeDefined();
     await user.click(screen.getByTestId('themes-toggle'));
+    expect(screen.queryByTestId('active-theme-preview')).toBeNull();
     // Click every single theme button
     for (const tid of allThemeIds) {
       const themeBtn = screen.getByTestId(`theme-option-${tid}`);
@@ -224,8 +226,7 @@ describe('NEXUS Comprehensive User Interaction Tests', () => {
     await user.click(screen.getByTestId('toggle-auto-start'));
     expect(localStorage.getItem('nexus_auto_start')).toBe('true');
 
-    await user.click(screen.getByTestId('toggle-auto-discover'));
-    expect(localStorage.getItem('nexus_auto_discover')).toBe('false');
+    expect(screen.queryByTestId('toggle-auto-discover')).toBeNull();
 
 
     // Click Reset Library button
@@ -546,6 +547,104 @@ describe('NEXUS Comprehensive User Interaction Tests', () => {
     // Click logo again to cycle
     await user.click(logoBtn);
     expect(localStorage.getItem('nexus_header_logo')).toBe('cyber-shield');
+  });
+
+  it('toggles search bar visibility from settings and clears active search query (NEX-021)', async () => {
+    render(<App />);
+    const user = userEvent.setup();
+
+    // Default: search bar is visible
+    const searchInput = screen.getByTestId('search-input');
+    expect(searchInput).toBeDefined();
+
+    // Type a filter that narrows cards down
+    await user.type(searchInput, 'VS Code');
+    expect(screen.queryByTestId('app-card-app-1')).toBeNull();
+
+    // Open settings and toggle search bar off
+    await user.click(screen.getByTestId('settings-btn'));
+    await user.click(screen.getByTestId('toggle-show-search'));
+    await user.click(screen.getByTestId('close-settings-btn'));
+
+    // Search input is removed, preference persisted, and hidden search query cleared so all cards show
+    expect(screen.queryByTestId('search-input')).toBeNull();
+    expect(localStorage.getItem('nexus_show_search')).toBe('false');
+    expect(screen.getByTestId('app-card-app-1')).toBeDefined();
+
+    // Toggle search bar back on
+    await user.click(screen.getByTestId('settings-btn'));
+    await user.click(screen.getByTestId('toggle-show-search'));
+    await user.click(screen.getByTestId('close-settings-btn'));
+
+    expect(screen.getByTestId('search-input')).toBeDefined();
+    expect(localStorage.getItem('nexus_show_search')).toBe('true');
+  });
+
+  it('animates shortcut cards only on category switch, not on mount or search (NEX-022)', async () => {
+    const animateSpy = vi.fn(() => ({ cancel: vi.fn() }) as unknown as Animation);
+    const origAnimate = Element.prototype.animate;
+    Element.prototype.animate = animateSpy;
+
+    try {
+      render(<App />);
+      const user = userEvent.setup();
+
+      // Should not animate on initial mount
+      expect(animateSpy).not.toHaveBeenCalled();
+
+      // Typing in search should not trigger reveal animation
+      await user.type(screen.getByTestId('search-input'), 'VS');
+      expect(animateSpy).not.toHaveBeenCalled();
+      await user.click(screen.getByTestId('clear-search-btn'));
+      expect(animateSpy).not.toHaveBeenCalled();
+
+      // Switching category should trigger reveal animation for visible cards
+      await user.click(screen.getByTestId('category-tab-Oyunlar'));
+      expect(animateSpy).toHaveBeenCalled();
+    } finally {
+      Element.prototype.animate = origAnimate;
+    }
+  });
+
+  it('switches to right-drawer, slim-rail modes and selects target display (NEX-023)', async () => {
+    const setLayoutModeMock = vi.fn().mockResolvedValue('right-drawer');
+    const setDrawerPinnedMock = vi.fn().mockResolvedValue(true);
+    (window as any).electronAPI.setLayoutMode = setLayoutModeMock;
+    (window as any).electronAPI.setDrawerPinned = setDrawerPinnedMock;
+    (window as any).electronAPI.getDisplays = vi.fn().mockResolvedValue([
+      { id: '1', label: 'Primary Monitor', width: 1920, height: 1080, isPrimary: true, isRightmost: false },
+      { id: '2', label: 'Side Monitor', width: 2560, height: 1440, isPrimary: false, isRightmost: true }
+    ]);
+
+    render(<App />);
+    const user = userEvent.setup();
+
+    // Open settings and switch to right-drawer + change target display
+    await user.click(screen.getByTestId('settings-btn'));
+    const displaySelect = await screen.findByTestId('target-display-select');
+    await user.selectOptions(displaySelect, '2');
+    expect(localStorage.getItem('nexus_target_display')).toBe('2');
+
+    await user.click(screen.getByTestId('mode-drawer-btn'));
+    expect(localStorage.getItem('nexus_layout_mode')).toBe('right-drawer');
+    expect(setLayoutModeMock).toHaveBeenCalledWith('right-drawer', '2');
+    await user.click(screen.getByTestId('close-settings-btn'));
+
+    // Drawer pin button should be visible
+    await user.click(screen.getByTestId('pin-drawer-btn'));
+    expect(localStorage.getItem('nexus_drawer_pinned')).toBe('true');
+    expect(setDrawerPinnedMock).toHaveBeenCalledWith(true);
+
+    // Switch to slim-rail mode
+    await user.click(screen.getByTestId('settings-btn'));
+    await user.click(screen.getByTestId('mode-rail-btn'));
+    await user.click(screen.getByTestId('close-settings-btn'));
+    expect(screen.getByTestId('slim-rail-view')).toBeDefined();
+
+    // Return to dock via rail settings button
+    await user.click(screen.getByTestId('rail-settings-btn'));
+    await user.click(screen.getByTestId('close-settings-btn'));
+    expect(localStorage.getItem('nexus_layout_mode')).toBe('right-dock');
   });
 });
 

@@ -77,8 +77,8 @@ export function loadWidgets(): WidgetInstance[] {
   return [];
 }
 
-function renderBody(w: WidgetInstance, props: WidgetBodyProps) {
-  switch (w.type) {
+export function WidgetBody({ type, ...props }: WidgetBodyProps & { type: WidgetType }) {
+  switch (type) {
     case 'clock': return <ClockWidget {...props} />;
     case 'weather': return <WeatherWidget {...props} />;
     case 'calendar': return <CalendarWidget {...props} />;
@@ -91,7 +91,20 @@ function renderBody(w: WidgetInstance, props: WidgetBodyProps) {
   }
 }
 
-interface PanelProps {
+export function useStoredWidgets(isIsland: boolean) {
+  const [widgets, setWidgets] = useState<WidgetInstance[]>(loadWidgets);
+  useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(widgets)); }, [widgets]);
+  const hasPower = isIsland || widgets.some((w) => w.type === 'power');
+  useEffect(() => {
+    const api = (window as any).electronAPI;
+    api?.setPowerTracking?.(hasPower)?.catch?.(() => {});
+  }, [hasPower]);
+  const patchWidgetData = (id: string, patch: WidgetInstance['data']) =>
+    setWidgets((prev) => prev.map((w) => (w.id === id ? { ...w, data: { ...w.data, ...patch } } : w)));
+  return { widgets, setWidgets, patchWidgetData };
+}
+
+interface PanelProps extends ReturnType<typeof useStoredWidgets> {
   theme: ThemeConfig;
   cardBg: string;
   textColor: string;
@@ -101,21 +114,13 @@ interface PanelProps {
 
 const DRAG_TYPE = 'application/x-nexus-widget';
 
-export const WidgetPanel: React.FC<PanelProps> = ({ theme, cardBg, textColor, textShadow, columns }) => {
-  const [widgets, setWidgets] = useState<WidgetInstance[]>(loadWidgets);
+export const WidgetPanel: React.FC<PanelProps> = ({ theme, cardBg, textColor, textShadow, columns, widgets, setWidgets, patchWidgetData }) => {
   const [open, setOpen] = useState<boolean>(() => localStorage.getItem(OPEN_KEY) !== 'false');
   const [menuOpen, setMenuOpen] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => { localStorage.setItem(STORAGE_KEY, JSON.stringify(widgets)); }, [widgets]);
-  // Güç widget'ı varsa NEXUS açık olduğu sürece güç arka planda toplanır (toplam kWh kaçmasın)
-  const hasPower = widgets.some((w) => w.type === 'power');
-  useEffect(() => {
-    const a = typeof window !== 'undefined' ? (window as any).electronAPI : null;
-    a?.setPowerTracking?.(hasPower)?.catch?.(() => {});
-  }, [hasPower]);
   useEffect(() => { localStorage.setItem(OPEN_KEY, String(open)); }, [open]);
   useEffect(() => {
     if (!menuOpen) return;
@@ -134,8 +139,6 @@ export const WidgetPanel: React.FC<PanelProps> = ({ theme, cardBg, textColor, te
   };
   const removeWidget = (id: string) => setWidgets((prev) => prev.filter((w) => w.id !== id));
   const cycleSize = (id: string) => setWidgets((prev) => prev.map((w) => (w.id === id ? { ...w, size: NEXT_SIZE[w.size] } : w)));
-  const patchData = (id: string, patch: Record<string, any>) =>
-    setWidgets((prev) => prev.map((w) => (w.id === id ? { ...w, data: { ...(w.data || {}), ...patch } } : w)));
   const moveWidget = (fromId: string, toId: string) => {
     if (fromId === toId) return;
     setWidgets((prev) => {
@@ -294,7 +297,7 @@ export const WidgetPanel: React.FC<PanelProps> = ({ theme, cardBg, textColor, te
                   </button>
                 </div>
                 <div className="px-3 pb-2.5 pt-1 flex-1 min-h-0">
-                  {renderBody(w, { size: w.size, theme, data: w.data || {}, setData: (patch) => patchData(w.id, patch) })}
+                  <WidgetBody type={w.type} size={w.size} theme={theme} data={w.data || {}} setData={(patch) => patchWidgetData(w.id, patch)} />
                 </div>
               </div>
             );

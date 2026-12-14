@@ -1,0 +1,94 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <style>
+    :root {
+      --ribbon-bg: rgba(15, 23, 42, 0.72);
+      --ribbon-border: rgba(255, 255, 255, 0.18);
+      --ribbon-accent: #14b8a6;
+      --ribbon-fg: #f8fafc;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      overflow: hidden;
+      user-select: none;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+    }
+    #ribbon {
+      width: 17px;
+      height: 84px;
+      box-sizing: border-box;
+      border-radius: 999px 0 0 999px;
+      background: var(--ribbon-bg);
+      border: 1px solid var(--ribbon-border);
+      border-right: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      cursor: pointer;
+      color: var(--ribbon-fg);
+      transition: background 180ms ease, border-color 180ms ease, color 180ms ease, height 180ms ease;
+    }
+    #ribbon.dark-grip {
+      height: 88px;
+      border-radius: 12px 0 0 12px;
+    }
+    .dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--ribbon-accent);
+      opacity: 0.75;
+      transition: opacity 180ms ease;
+    }
+    .arrow {
+      width: 13px;
+      height: 13px;
+      opacity: 0.9;
+      transition: transform 180ms ease, opacity 180ms ease;
+    }
+    .only-dark { display: none; }
+    .only-light { display: block; }
+    #ribbon.dark-grip .only-dark { display: block; }
+    #ribbon.dark-grip .only-light { display: none; }
+    #ribbon:hover {
+      border-color: var(--ribbon-accent);
+      color: var(--ribbon-accent);
+    }
+    #ribbon:hover .dot,
+    #ribbon:hover .arrow {
+      opacity: 1;
+    }
+    #ribbon:hover .arrow {
+      transform: translateX(-2px);
+    }
+  </style>
+</head>
+<body>
+  <div id="ribbon" title="NEXUS">
+    <span class="dot only-dark"></span>
+    <span class="dot only-dark"></span>
+    <!-- Light theme (Option B): double chevron -->
+    <svg class="arrow only-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="11 17 6 12 11 7"></polyline>
+      <polyline points="18 17 13 12 18 7"></polyline>
+    </svg>
+    <!-- Dark theme (Option D): single chevron between grip dots -->
+    <svg class="arrow only-dark" style="margin: 2px 0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="15 18 9 12 15 6"></polyline>
+    </svg>
+    <span class="dot only-dark"></span>
+    <span class="dot only-dark"></span>
+  </div>
+  <script src="./trigger.js"></script>
+</body>
+</html>

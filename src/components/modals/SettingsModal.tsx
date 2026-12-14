@@ -1,5 +1,5 @@
 import React from 'react';
-import { ThemeConfig, ThemeId, LayoutMode } from '../../types';
+import { ThemeConfig, ThemeId, LayoutMode, DisplayOption } from '../../types';
 import { THEMES } from '../../data/themes';
 import { readableOn } from '../../data/contrast';
 import { NexusLogo, NexusLogoStyle } from '../common/NexusLogo';
@@ -9,11 +9,15 @@ import {
   Check, 
   RotateCcw, 
   Shield, 
-  Eye, 
+  Search,
   Sparkles, 
   ChevronDown,
   Sliders,
   PanelRightClose,
+  PanelRightOpen,
+  PanelTop,
+  Columns2,
+  Monitor,
   Square,
   Maximize2
 } from 'lucide-react';
@@ -28,10 +32,13 @@ interface SettingsModalProps {
   onGlassOpacityChange: (opacity: number) => void;
   layoutMode?: LayoutMode;
   onLayoutModeChange?: (mode: LayoutMode) => void;
-    autoStart: boolean;
+  targetDisplay?: string;
+  onTargetDisplayChange?: (displayId: string) => void;
+  displays?: DisplayOption[];
+  autoStart: boolean;
   onToggleAutoStart: () => void;
-  autoDiscover: boolean;
-  onToggleAutoDiscover: () => void;
+  showSearch: boolean;
+  onToggleShowSearch: () => void;
   onResetLibrary: () => void;
 }
 
@@ -44,10 +51,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onGlassOpacityChange,
   layoutMode = 'right-dock',
   onLayoutModeChange,
+  targetDisplay = 'rightmost',
+  onTargetDisplayChange,
+  displays = [],
   autoStart,
   onToggleAutoStart,
-  autoDiscover,
-  onToggleAutoDiscover,
+  showSearch,
+  onToggleShowSearch,
   onResetLibrary
 }) => {
   const [themesOpen, setThemesOpen] = React.useState(false);
@@ -240,7 +250,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {/* WINDOW LAYOUT SECTION */}
           {onLayoutModeChange && (
             <div 
-              className="p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              className="p-4 rounded-2xl border flex flex-col gap-3"
               style={{
                 backgroundColor: currentTheme.badgeBg,
                 borderColor: currentTheme.cardBorder
@@ -253,55 +263,66 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </span>
               </div>
               <div 
-                className="flex items-center rounded-xl p-1 border self-start sm:self-auto"
+                className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 rounded-xl p-1.5 border"
                 style={{ borderColor: currentTheme.cardBorder, backgroundColor: currentTheme.inputBg }}
               >
-                <button
-                  data-testid="mode-dock-btn"
-                  onClick={() => onLayoutModeChange('right-dock')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all ${
-                    layoutMode === 'right-dock' ? 'shadow-sm font-semibold' : 'opacity-60 hover:opacity-100'
-                  }`}
-                  style={{
-                    backgroundColor: layoutMode === 'right-dock' ? currentTheme.accentBg : 'transparent',
-                    color: layoutMode === 'right-dock' ? currentTheme.accent : currentTheme.textPrimary
-                  }}
-                  title={t('settings.dockTitle')}
-                >
-                  <PanelRightClose size={13} />
-                  <span>{t('settings.dock')}</span>
-                </button>
-                <button
-                  data-testid="mode-floating-btn"
-                  onClick={() => onLayoutModeChange('floating-widget')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all ${
-                    layoutMode === 'floating-widget' ? 'shadow-sm font-semibold' : 'opacity-60 hover:opacity-100'
-                  }`}
-                  style={{
-                    backgroundColor: layoutMode === 'floating-widget' ? currentTheme.accentBg : 'transparent',
-                    color: layoutMode === 'floating-widget' ? currentTheme.accent : currentTheme.textPrimary
-                  }}
-                  title={t('settings.floatTitle')}
-                >
-                  <Square size={13} />
-                  <span>{t('settings.float')}</span>
-                </button>
-                <button
-                  data-testid="mode-full-btn"
-                  onClick={() => onLayoutModeChange('full')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all ${
-                    layoutMode === 'full' ? 'shadow-sm font-semibold' : 'opacity-60 hover:opacity-100'
-                  }`}
-                  style={{
-                    backgroundColor: layoutMode === 'full' ? currentTheme.accentBg : 'transparent',
-                    color: layoutMode === 'full' ? currentTheme.accent : currentTheme.textPrimary
-                  }}
-                  title={t('settings.fullTitle')}
-                >
-                  <Maximize2 size={13} />
-                  <span>{t('settings.full')}</span>
-                </button>
+                {[
+                  { id: 'right-dock' as LayoutMode, testId: 'mode-dock-btn', icon: PanelRightClose, label: t('settings.dock'), title: t('settings.dockTitle') },
+                  { id: 'right-drawer' as LayoutMode, testId: 'mode-drawer-btn', icon: PanelRightOpen, label: t('settings.drawer'), title: t('settings.drawerTitle') },
+                  { id: 'slim-rail' as LayoutMode, testId: 'mode-rail-btn', icon: Columns2, label: t('settings.rail'), title: t('settings.railTitle') },
+                  { id: 'island' as LayoutMode, testId: 'mode-island-btn', icon: PanelTop, label: t('settings.island'), title: t('settings.islandTitle') },
+                  { id: 'floating-widget' as LayoutMode, testId: 'mode-floating-btn', icon: Square, label: t('settings.float'), title: t('settings.floatTitle') },
+                  { id: 'full' as LayoutMode, testId: 'mode-full-btn', icon: Maximize2, label: t('settings.full'), title: t('settings.fullTitle') }
+                ].map((m) => {
+                  const Icon = m.icon;
+                  const active = layoutMode === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      data-testid={m.testId}
+                      onClick={() => onLayoutModeChange(m.id)}
+                      className={`px-2.5 py-2 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all ${
+                        active ? 'shadow-sm font-semibold' : 'opacity-65 hover:opacity-100'
+                      }`}
+                      style={{
+                        backgroundColor: active ? currentTheme.accentBg : 'transparent',
+                        color: active ? currentTheme.accent : currentTheme.textPrimary
+                      }}
+                      title={m.title}
+                    >
+                      <Icon size={13} className="shrink-0" />
+                      <span className="truncate">{m.label}</span>
+                    </button>
+                  );
+                })}
               </div>
+
+              {onTargetDisplayChange && displays.length > 0 && (
+                <div className="flex items-center justify-between gap-3 pt-1">
+                  <div className="flex items-center gap-2 text-xs font-medium">
+                    <Monitor size={14} style={{ color: currentTheme.accent }} />
+                    <span>{t('settings.display')}</span>
+                  </div>
+                  <select
+                    data-testid="target-display-select"
+                    value={targetDisplay}
+                    onChange={(e) => onTargetDisplayChange(e.target.value)}
+                    className="rounded-xl px-2.5 py-1.5 text-xs border focus:outline-none focus:ring-2 focus:ring-teal-500/30"
+                    style={{
+                      backgroundColor: currentTheme.isLight ? 'rgba(255,255,255,0.9)' : 'rgba(15,23,42,0.9)',
+                      borderColor: currentTheme.cardBorder,
+                      color: currentTheme.textPrimary
+                    }}
+                  >
+                    <option value="rightmost">{t('settings.displayRightmost')}</option>
+                    {displays.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.label} ({d.width}×{d.height}){d.isPrimary ? ` — ${t('settings.displayPrimary')}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
           )}
 
@@ -325,6 +346,34 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
               <ChevronDown size={18} className={`shrink-0 transition-transform duration-200 ${themesOpen ? 'rotate-180' : ''}`} style={{ color: currentTheme.textSecondary }} />
             </button>
+
+            {!themesOpen && (
+              <button
+                type="button"
+                data-testid="active-theme-preview"
+                onClick={() => setThemesOpen(true)}
+                className="w-full mt-2 flex items-center gap-2.5 p-2.5 rounded-xl text-left transition-all"
+                style={{
+                  backgroundColor: currentTheme.isLight ? 'rgba(20, 184, 166, 0.12)' : currentTheme.accentBg,
+                  border: `1px solid ${currentTheme.accent}`
+                }}
+              >
+                <div
+                  className="w-8 h-8 rounded-lg shrink-0 shadow-sm flex items-center justify-center border border-white/40"
+                  style={{ background: currentTheme.previewBg }}
+                >
+                  <Check size={16} className="text-white drop-shadow" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <span className="text-xs font-semibold tracking-wide block truncate">
+                    {currentTheme.name}
+                  </span>
+                  <p className="text-[10.5px] mt-0.5 truncate" style={{ color: currentTheme.textSecondary }}>
+                    {t(`theme.${currentTheme.id}.desc` as Key)}
+                  </p>
+                </div>
+              </button>
+            )}
 
             {themesOpen && (
             <div className="grid grid-cols-2 gap-2 mt-3">
@@ -401,25 +450,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </label>
 
               <label
-                data-testid="toggle-auto-discover"
+                data-testid="toggle-show-search"
                 className="flex items-center justify-between p-3.5 rounded-2xl cursor-pointer transition-colors hover:bg-black/5"
                 style={{ border: `1px solid ${currentTheme.cardBorder}` }}
               >
                 <div className="flex items-center gap-3">
                   <div className="p-2 rounded-xl bg-black/5 opacity-80">
-                    <Eye size={16} />
+                    <Search size={16} />
                   </div>
                   <div>
-                    <span className="text-xs font-medium block">{t('settings.autoDiscover')}</span>
+                    <span className="text-xs font-medium block">{t('settings.showSearch')}</span>
                     <span className="text-[11px]" style={{ color: currentTheme.textSecondary }}>
-                      {t('settings.autoDiscoverSub')}
+                      {t('settings.showSearchSub')}
                     </span>
                   </div>
                 </div>
                 <input
                   type="checkbox"
-                  checked={autoDiscover}
-                  onChange={onToggleAutoDiscover}
+                  checked={showSearch}
+                  onChange={onToggleShowSearch}
                   className="w-4 h-4 rounded accent-teal-600 cursor-pointer"
                 />
               </label>

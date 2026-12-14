@@ -84,7 +84,7 @@ function stage() {
 
   if (obfuscate) {
     for (const f of fs.readdirSync(path.join(STAGE, 'electron'))) {
-      if (f.endsWith('.cjs') || f.endsWith('.js')) obfuscateFile(path.join(STAGE, 'electron', f), 'node');
+      if (f.endsWith('.cjs') || f.endsWith('.js')) obfuscateFile(path.join(STAGE, 'electron', f), f === 'trigger.js' ? 'browser' : 'node');
     }
     const assets = path.join(STAGE, 'dist', 'assets');
     for (const f of fs.readdirSync(assets)) {
@@ -100,6 +100,7 @@ function builderConfig() {
   return {
     ...base,
     directories: { ...base.directories, app: STAGE, buildResources: 'build' },
+    electronDist: path.join(ROOT, 'node_modules', 'electron', 'dist'),
     files: ['dist/**/*', 'electron/**/*', 'public/**/*', 'node_modules/**/*', 'package.json', '!**/*.map'],
     npmRebuild: false,
     nsis: { ...base.nsis, license: path.join(ROOT, 'build', 'license_en.txt') },

@@ -1,6 +1,6 @@
 # NEXUS — Kalıcı İş Planı
 
-Güncelleme: 26 Kasım 2026 (17:20; klasör düzeni: kod `Nexus Projesi\nexus`, geçici `Nexus Projesi\work`, görseller/video `Nexus Projesi\media`). Bu dosya NEXUS işlerinin tekil kaydıdır. DURUM.md kısa özet ve buraya yönlendirme sağlar; CODEBASE_MAP.md dosya haritasıdır.
+Güncelleme 13 Aralık 2026. Bu dosya NEXUS işlerinin tekil kaydıdır. DURUM.md güncel özeti, CODEBASE_MAP.md dosya haritasını içerir.
 
 ## Durum kuralları
 - `todo`: Henüz başlanmadı; uygulama ve kabul ölçütleri açık.
@@ -26,10 +26,74 @@ Güncelleme: 26 Kasım 2026 (17:20; klasör düzeni: kod `Nexus Projesi\nexus`, 
 | NEX-017 | Store mağaza sayfası: metin + ekran görüntüleri | tamam | 6 dil Partner Center'da (ja'da 4 görüntü) |
 | NEX-018 | Tema okunabilirliği + Ayarlar sadeleştirme | tamam | Kullanıcı onayladı (26.11) |
 | NEX-019 | Kod karartma (yalnız paket kopyası) | tamam | Store paketi karartmalı gönderildi |
+| NEX-020 | RAM / işlemci tüketimini azaltma (özellik bozmadan) | yapılıyor | 1.1.4 paketi hazır ve ölçüldü (1.1.3 %101 → 1.1.4 ~%1 çekirdek); kullanıcı Partner Center'a yükler, yayınlanınca günlük NEXUS Store sürümü olur; 3+4 ertelendi |
+| NEX-021 | Üstteki arama çubuğu Ayarlar'dan gizlenebilir | tamam | Kullanıcı canlıda onayladı (03.12) |
+| NEX-022 | Kategori geçişinde kısayollar sırayla sönükten yanarak gelsin (5 sıra = 1 sn) | tamam | Kullanıcı canlıda onayladı (03.12) |
+| NEX-023 | Yeni pencere/bar modları: Sağdan Kayan Çekmece (çoklu ekran seçimi), Sağ İnce Şerit | waiting | Uygulandı (03.12): 2,5 sn kapanma + cursor-bounds takibi, Üst Bar kaldırıldı; build, vitest 53/53, e2e 37/37 |
+| NEX-024 | Ada pencere modu | waiting | Yatay Ada, üç görünür kategori ve kayıp solma geçişleri uygulandı. Birim 53/53, Electron 54/54. Canlı kabul bekliyor. |
 
 ---
 
 ## Açık İşler
+
+### NEX-024 — Ada pencere modu
+
+- **Durum ve sonuç** — Kullanıcı dikey yerleşimdeki üç alanı yan yana istedi. Ada 790 × 140 DIP açık çerçevede eş yükseklikte üç bölümle güncellendi. Ayırıcı yükseltildi, üç kategori ve kayıp solma geçişleri eklendi. Canlı kabul bekleniyor (`waiting`).
+- **Kabul ölçütü** — Soldan sağa widget, kısayollar ve mini ayar/kategori alanı tek sırada ve eş yükseklikte. Widget alanında tek kart ve tekerlek/ok ile döngü. Takvimde bugünün tarihi ve saat. CPU, GPU ve toplam güç için ayrı kartlar. Kısayol sırası ikon gösterir, adı iki saniye sonra açar ve taştığında kayar. Mini alanda Ayarlar ile önceki, seçili ve sonraki kategori birlikte görünür. Widget ve kısayollar tekerlekle veya okla yönlü kayıp solma geçişi yapar. Pencere açılma/kapanma, tıklama geçişi, tam ekran davranışı ve hedef monitör seçimi normal giriş noktasından çalışır.
+- **Yöntem ve bağımlılıklar** — `src/components/IslandView.tsx`, mevcut React widget bileşenleri ve ortak `nexus_widgets` kaydı. Pencere konumu ve Win32 durumu `electron/island.cjs` ile `electron/foreground.cjs` üzerinden, Electron ve kurulu `koffi` ile yönetilir.
+- **Son kanıt** — Derleme ve lint geçti, Vitest 53/53, son Electron koşusu 54/54. Yatay dizilim, üç görünür kategori ve kayıp solma geçişleri Electron kontrollerinden geçti. Gizli Electron penceresi ekran görüntüsü `UnknownVizError` verdi. Açık Nexus örneği önceki geliştirme derlemesini çalıştırıyor. Store paketi üretilmedi.
+- **Sıradaki adım** — Mevcut Nexus örneğini tepsiden kapatıp son geliştirme derlemesini aç.
+- **Ardından** — Canlıda üç kategori satırını, widget ve kısayollarda iki yönde tekerlek/ok geçişini ve hızlı ardışık girdileri dene. Gerçek tam ekran uygulamada gizlenme ve geri dönüşü, varsa ikinci monitörde konumu doğrula. Kullanıcı kabulünü kaydet. Paketleme, kullanıcı isterse kabulden sonra ele alınır.
+
+### NEX-023 — Pencere / Bar Modları (Sağdan Kayan Çekmece + Sağ İnce Şerit + Üst Bar) ve Çoklu Monitör
+- **Durum:** waiting — 03.12.2026 uygulandı (`electron/main.cjs`, `electron/preload.cjs`, `electron/trigger.html`, `electron/trigger.js`, `electron/trigger-preload.cjs`, `src/types.ts`, `src/App.tsx`, `src/components/modals/SettingsModal.tsx`, 6 dil `src/i18n/*.ts`, `App.test.tsx`, `tests/e2e/features/h.cjs`). Doğrulama: `npm run build`, `vitest` 53/53, `oxlint` 0 hata, e2e 38/38. Kullanıcı canlıda test edecek.
+- **Kapsam:**
+  1. **Sağdan Kayan Çekmece (`right-drawer`, Auto-Hide):** Sağ kenarda 2–4 px görünmez/ince tetikleyici pencere (`mouseenter` + ~150 ms dwell time, %0 CPU polling yok); fare girince ana pencere GPU `translateX(100%) → 0` ile kayarak açılır, çıkınca ~350 ms gecikmeyle kapanır. Modal/menü/sürükle-bırak açıkken kapanma kilitlenir; başlıkta "Sabitle (Pin)" butonu bulunur.
+  2. **Çoklu Monitör Desteği:** Ayarlar'da hedef monitör seçimi (`En Sağdaki Dış Kenar` varsayılan + bağlı monitör listesi). `screen.getAllDisplays()` ve `workArea` koordinatları kullanılır; `display-added` / `display-removed` / `display-metrics-changed` olaylarında konum güncellenir.
+  3. **Sağ İnce Şerit (`slim-rail`, ~72 px):** Yalnız ikonlar (kategori + kısayol ikonları + saat/ayarlar), üzerine gelince tooltip, tıklayınca doğrudan başlatma veya genişletme.
+  4. **Üst Bar (`top-bar`, ~56–64 px):** Yatay tek satır (kompakt kategori hapları, yatay kaydırılabilir kısayollar, sağda mini saat/telemetri özeti + ayarlar).
+- **Sıradaki adım:** Önce çekirdek çoklu monitör + `right-drawer` mimarisi (`electron/main.cjs` + `preload.cjs` + `SettingsModal.tsx` + `App.tsx` + 6 dil), ardından `slim-rail` ve `top-bar` görünümleri.
+
+### NEX-021 — Arama çubuğu Ayarlar'dan gizlenebilsin
+- **Durum:** tamam — 03.12.2026 uygulandı (`App.tsx`, `SettingsModal.tsx`, 6 dil `src/i18n/*.ts`, `App.test.tsx`, `tests/e2e/features/h.cjs`). Doğrulama: `npm run build`, `vitest` 52/52, `oxlint` 0 hata, e2e 35/35; kullanıcı canlıda onayladı.
+- **İstek (kullanıcı):** Ana ekranın üstündeki arama kısmı Ayarlar'dan kapatılabilsin.
+- **Bugünkü kod (03.12 incelendi):** `src/App.tsx` — durum `searchQuery` (~satır 418); çubuk `{/* SEARCH BAR ROW */}` bloğu (~1257–1287, `data-testid="search-input"`, temizle `clear-search-btn`); süzme `filteredApps` (`useMemo`, ~1022). Ayarlar'da açma/kapama örneği: `autoDiscover` (App ~396/414, `SettingsModal.tsx` ~403–424 `toggle-auto-discover`).
+- **Uygulama planı:**
+  1. `src/App.tsx`: `const [showSearch, setShowSearch] = useState(() => localStorage.getItem('nexus_show_search') !== 'false')` (varsayılan **açık** → mevcut kullanıcılarda hiçbir şey değişmez) + `useEffect` ile `nexus_show_search` kaydı (`autoDiscover` ile aynı kalıp).
+  2. Arama satırı `{showSearch && (...)}` ile sarılır. Kapatılınca `setSearchQuery('')` da yapılır (aksi halde kalan arama metni kartları görünmez şekilde süzmeye devam eder — kullanıcı "kısayollarım kayboldu" sanar). En sağlam yer: `showSearch` false olunca çalışan küçük bir `useEffect`.
+  3. `src/components/modals/SettingsModal.tsx`: yeni proplar `showSearch: boolean`, `onToggleShowSearch: () => void`; `toggle-auto-discover` etiketinin hemen üstüne aynı görünümde yeni satır: `data-testid="toggle-show-search"`, simge lucide `Search`, başlık + alt açıklama. App'te `<SettingsModal ... showSearch={showSearch} onToggleShowSearch={() => setShowSearch(v => !v)} />`.
+  4. Dil anahtarları: `settings.showSearch` ("Show search bar"), `settings.showSearchSub` ("Show the search box at the top of the main screen") → `src/i18n/en.ts` + `tr.ts` ("Arama çubuğunu göster" / "Ana ekranın üstündeki arama kutusunu göster"), `de.ts`, `zh-CN.ts`, `pt-BR.ts`, `ja.ts`. Eksik anahtar derleme hatası verir; `i18n.test.tsx` 6 sözlük eşliğini zaten denetler.
+  5. Ana süreç (`electron/`) değişmez; Store/izin etkisi yok.
+- **Test:** `src/__tests__/App.test.tsx`'e: Ayarlar → `toggle-show-search` tıkla → `search-input` yok, `localStorage.nexus_show_search === 'false'`; tekrar tıkla → geri gelir; arama metni yazılıyken kapatınca tüm kartlar görünür. `tests/e2e/features/h.cjs`'e aynı kontrol (gizli pencerede aç/kapa, sonra açık bırak). Ardından `npm run build`, `npx vitest run`, oxlint, e2e.
+- **Kabul:** Ayarlar'da 6 dilde doğru yazılı yeni satır; kapatınca arama satırı tamamen kalkar, kategori çubuğu yukarı kayar, kartlar süzülmez; NEXUS yeniden açılınca tercih korunur; varsayılan açık.
+- **Sürüm:** NEX-022 ile birlikte bir sonraki Store güncellemesine (1.1.5) girmesi önerilir; paket/gönderim ayrıca onayla.
+
+### NEX-022 — Kategori geçişinde kısayolların sırayla belirmesi
+- **Durum:** tamam — 03.12.2026 uygulandı (`src/data/reveal.ts`, `src/App.tsx`, `src/__tests__/reveal.test.ts`, `App.test.tsx`, `tests/e2e/features/h.cjs`). Doğrulama: `npm run build`, `vitest` 52/52; kullanıcı canlıda onayladı.
+- **İstek (kullanıcı):** Bir kategoriden (örn. Oyunlar) başkasına geçince kısayollar birden ("pat diye") gelmesin; satır satır, yukarıdan aşağı, sönükten parlayarak gelsin. **5 dolu satırlık animasyonun tamamı 1 saniye.**
+- **Bugünkü kod (03.12 incelendi):** kategori değişimi `setActiveCategory` (sekme tıklaması ~1339, ayrıca kategori ekleme/yeniden adlandırma/silmede ~727/747/763); kart ızgarası `sortedApps.map(... <AppCard/>)` (~1721), sütun sayısı düzene göre değişir: dock ve yüzen pencere 2 sütun, normal pencere Tailwind kırılımlarıyla 2–6 sütun. `AppCard` `index` propunu alıyor ama kullanmıyor (`_index`). Projede şu an hiç tek seferlik giriş animasyonu yok.
+- **Zamanlama (kullanıcı ölçütünden türetildi):** satır gecikmesi `S`, tek satırın parlama süresi `D`; 5. satırın bitişi `4·S + D = 1000 ms`. Önerilen `D = 360 ms`, `S = 160 ms` (4·160 + 360 = 1000). Başlangıç `opacity 0.15` ("sönük"), bitiş `1`, `ease-out`.
+  - Daha az satır → aynı tempoda daha erken biter (2 satır ≈ 520 ms).
+  - 5'ten fazla satır (aşağısı zaten ekran dışında) → 6. satır ve sonrası 5. satırla birlikte gelir (gecikme `min(satır, 4)·S`); böylece animasyon **hiçbir zaman 1 sn'yi geçmez**. Kullanıcı farklı isterse (her satır kendi sırasında) tek sabit değişir.
+- **Yöntem (seçilen):** Web Animations API, tek seferlik, yalnız `opacity` (GPU birleştiricisinde çalışır, sürekli animasyon yok — NEX-020'nin işlemci kazanımını bozmaz; 1 sn sonra hiçbir şey çalışmaz).
+  1. Yeni `src/data/reveal.ts` (saf, test edilebilir): sabitler `REVEAL_TOTAL_MS = 1000`, `REVEAL_ROWS = 5`, `REVEAL_FADE_MS = 360`, `REVEAL_FROM_OPACITY = 0.15`; `REVEAL_STEP_MS = (TOTAL − FADE) / (ROWS − 1)`; `rowDelays(tops: number[]): number[]` → kartların `offsetTop` değerlerini satırlara gruplar (aynı `top` = aynı satır, ±2 px tolerans), gecikme `min(satırNo, ROWS−1) · STEP`.
+     - Satırı sütun sayısından değil kartın gerçek konumundan bulmak her düzende (dock, yüzen, 2–6 sütun, pencere boyutu) doğru çalışır; ResizeObserver gerekmez.
+  2. `src/App.tsx`: ızgara `div`'ine `ref={gridRef}`; `const revealAnims = useRef<Animation[]>([])`; `useLayoutEffect(() => {...}, [activeCategory])` — boyamadan önce çalışır, kartlar bir an tam parlak görünmez:
+     - önceki animasyonlar `cancel()` (hızlı art arda sekme değişiminde üst üste binmesin),
+     - `matchMedia('(prefers-reduced-motion: reduce)').matches` ise çık (Windows "Animasyon efektleri" kapalıysa animasyon yok — erişilebilirlik),
+     - `gridRef.current.children` → `offsetTop` listesi → `rowDelays` → her kart `el.animate([{opacity: FROM}, {opacity: 1}], {duration: FADE, delay, easing: 'ease-out', fill: 'backwards'})`; `el.animate` yoksa (jsdom) atla.
+     - İlk açılışta (ilk render) çalışmaz: bir `useRef` ile ilk çalıştırma atlanır. Tetikleyici yalnız kategori değişimi; arama yazma, sıralama değişimi, sürükle-bırak, favori, çalışıyor durumu, kart ekleme/silme animasyon başlatmaz.
+  3. `AppCard.tsx` değişmez (animasyon dışarıdan kart kök öğesine uygulanır). Widget paneli ve kategori çubuğu animasyonsuz kalır (istek yalnız kısayollar).
+- **Dikkat:** Animasyon sırasında karta tıklama/sürükleme çalışmaya devam eder (yalnız opaklık değişir). `fill: 'backwards'` bitince stil bırakmaz, temanın kart saydamlığı (`computedCardBg`) etkilenmez.
+- **Test:**
+  - `src/__tests__/reveal.test.ts`: `rowDelays` — 2 sütun 10 kart → satır gecikmeleri 0/160/320/480/640; 12 satır → 5. satırdan sonrası 640'ta sabit; son satır bitişi ≤ 1000; tek satır → hepsi 0.
+  - `App.test.tsx`: `Element.prototype.animate` sahtesiyle sekme değişince çağrıldığını, ilk açılışta ve arama yazınca çağrılmadığını doğrula.
+  - `tests/e2e/features/h.cjs` (gerçek Electron): sekme değiştirdikten ~100 ms sonra ilk kartın opaklığı son satırdakinden yüksek; 1100 ms sonra `document.getAnimations().length === 0` ve tüm kartlar `opacity 1`.
+  - Elle: kullanıcı NEXUS'ta Oyunlar ↔ diğer kategoriler arasında geçip hızı onaylar; gerekirse yalnız `REVEAL_*` sabitleri ayarlanır.
+- **Kabul:** Kategori değişince satırlar yukarıdan aşağı sırayla sönükten parlayarak gelir; 5 dolu satırda toplam 1 sn; hızlı geçişte takılma/titreme yok; animasyon bitince işlemci kullanımı değişmiyor; Windows animasyonları kapalıysa kartlar doğrudan görünür.
+- **Sürüm:** NEX-021 ile birlikte 1.1.5 önerisi.
+
+- **NEX-020 — RAM / işlemci tüketimi (29.11.2026):** Kullanıcı kararı: 1 (sürekli animasyon) ve 2 (PowerShell'siz süreç listesi) yapılır; 3 (ağ servisi süreç içinde) ve 4 (gizliyken bellek kırpma) şimdilik yok, etkisi görülecek; NVIDIA/Intel'de sorun çıkarabilecek veya bu PC'ye özel ayar yapılmaz. Yapılan ve ölçümler `LOG.md` 29.11 (gece). Sıradaki: paket üretimi + günlük kuruluma geçiş (kullanıcı onayıyla), kullanıcının kendi gözlemi.
 
 ### NEX-003 — CPU / GPU / RAM widget'ları ve sıcaklık
 - **Durum:** waiting — uygulandı, derleme geçti (25.11.2026 21:33); kullanıcı kontrolü bekliyor

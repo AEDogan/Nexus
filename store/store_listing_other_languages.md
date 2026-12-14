@@ -1,5 +1,7 @@
 # NEXUS — Microsoft Store listing (diğer diller)
 
+29.11.2026: Tüm dillerde ürün adı 'NEXUS: App Launcher & PC Monitor'; son anahtar kelime (verimlilik vb.) 'dock' karşılığıyla değişti. Partner Center'a henüz girilmedi.
+
 26.11.2026'da Partner Center'a girildi (Claude, Chrome). İngilizce metin: `store_listing_en.md`. Ekran görüntüleri tüm dillerde aynı İngilizce görseller (`screenshots/`); ja sayfasında 4 görüntü (01–04).
 Ortak alanlar: Copyright `© 2026 Ahmet Ergun Doğan`, Developed by `Ahmet Ergun Doğan`, Additional license terms (aşağıda).
 
@@ -50,7 +52,7 @@ Türkçe, İngilizce, Almanca, Çince, Portekizce ve Japonca
 ```
 
 ### Keywords
-`uygulama başlatıcı` · `masaüstü widget` · `sistem izleme` · `CPU sıcaklığı` · `GPU izleme` · `güç ölçer` · `verimlilik`
+`uygulama başlatıcı` · `masaüstü widget` · `sistem izleme` · `CPU sıcaklığı` · `GPU izleme` · `güç ölçer` · `dock`
 
 ## Deutsch (German, de-DE)
 
@@ -99,7 +101,7 @@ Auf Deutsch, Englisch, Türkisch, Chinesisch, Portugiesisch und Japanisch
 ```
 
 ### Keywords
-`App-Starter` · `Desktop-Widgets` · `Systemmonitor` · `CPU-Temperatur` · `GPU-Monitor` · `Strommesser` · `Produktivität`
+`App-Starter` · `Desktop-Widgets` · `Systemmonitor` · `CPU-Temperatur` · `GPU-Monitor` · `Strommesser` · `Dock`
 
 ## 简体中文 (Chinese, zh-CN)
 
@@ -148,7 +150,7 @@ CPU 和 GPU 功耗表（瓦和瓦时）
 ```
 
 ### Keywords
-`应用启动器` · `桌面小组件` · `系统监控` · `CPU 温度` · `GPU 监控` · `功耗表` · `效率工具`
+`应用启动器` · `桌面小组件` · `系统监控` · `CPU 温度` · `GPU 监控` · `功耗表` · `Dock 栏`
 
 ## Português (Brazil, pt-BR)
 
@@ -197,7 +199,7 @@ Em português, inglês, turco, alemão, chinês e japonês
 ```
 
 ### Keywords
-`inicializador de apps` · `widgets de desktop` · `monitor do sistema` · `temperatura da CPU` · `monitor de GPU` · `medidor de energia` · `produtividade`
+`inicializador de apps` · `widgets de desktop` · `monitor do sistema` · `temperatura da CPU` · `monitor de GPU` · `medidor de energia` · `dock`
 
 ## 日本語 (Japanese, ja-JP)
 
@@ -246,4 +248,4 @@ CPU と GPU の電力メーター（W と Wh）
 ```
 
 ### Keywords
-`アプリランチャー` · `デスクトップウィジェット` · `システムモニター` · `CPU温度` · `GPUモニター` · `電力メーター` · `生産性`
+`アプリランチャー` · `デスクトップウィジェット` · `システムモニター` · `CPU温度` · `GPUモニター` · `電力メーター` · `ドック`

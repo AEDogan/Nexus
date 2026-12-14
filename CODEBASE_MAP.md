@@ -1,6 +1,6 @@
 # nexus — Dosya / Kod Haritası
 
-Güncelleme: 2026-11-26 17:20 (klasör düzeni: depo `Nexus Projesi\nexus`; `work/` ve `media/` depo dışında, proje çatısında).
+Güncelleme: 2026-12-03 16:20 (NEX-023 eklendi: `electron/trigger.html`, `electron/trigger.js`, `electron/trigger-preload.cjs`). Önceki: 2026-12-03 11:56.
 
 ## Proje çatısı (`C:\Projeler\Nexus Projesi\`)
 ```
@@ -35,7 +35,7 @@ nexus/
 
 ## Durum ve plan belgeleri (kökte)
 - `DURUM.md` — kısa mevcut durum ve sıradaki iş
-- `IS_PLANI.md` — açık işlerin tekil kaydı (NEX-001…NEX-017; özet tablo başta)
+- `IS_PLANI.md` — açık işlerin tekil kaydı (özet tablo başta)
 - `LOG.md` — tarihli kısa çalışma günlüğü (eski girişlerdeki dosya yolları o günkü düzene göredir)
 - `README.md` — özellik listesi (EN/TR)
 
@@ -49,16 +49,22 @@ nexus/
   - Donanım: `get-system-stats` (CPU/RAM, 1 sn önbellek), `get-sensor-stats`, `set-power-tracking` → `electron/sensors.cjs`
   - IPC: `launch-app`, `get-file-icon`, `get-file-info`, `scan-shortcuts`, `select-file`, `select-folder`, `set-layout-mode`, `get-auto-start`, `set-auto-start`, `set-skip-taskbar`, `toggle-window`, `set-always-on-top`, `window-control`, `get-wallpaper-luminance`, …
 - `electron/sensors.cjs` — donanım okuyucu (`koffi` FFI, ana süreçte; PowerShell yok): PDH (termal, GPU motoru/belleği, Energy Meter), D3DKMT (GPU listesi/sıcaklık/VRAM), NVML (NVIDIA), ADL (AMD: board → asic güç); güç toplamı bellekte (NEXUS açılışından beri); tanı kaydı `writeDiag` → userData `sensors-diag.json`
-- `electron/preload.cjs` — `window.electronAPI` köprüsü; `systemLanguages`, `systemLocale` (ana süreçten `additionalArguments`), `setLanguage`
+- `electron/processes.cjs` — çalışan süreçlerin tam .exe yolları (koffi + kernel32, PowerShell yok; NEX-020); `main.cjs getRunningExePaths` kullanır, yüklenemezse PowerShell yedeği
+- `electron/preload.cjs` — `window.electronAPI` köprüsü; `systemLanguages`, `systemLocale` (ana süreçten `additionalArguments`), `setLanguage`, `getDisplays`, `setDrawerPinned`, `setDrawerLocked`, `drawerMouseEnter/Leave`, `onDrawerState`, `onDisplaysChanged`
+- `electron/trigger.html`, `electron/trigger.js`, `electron/trigger-preload.cjs` — NEX-023 `right-drawer` modu için sağ kenarda dikey ortalı `18×104` tema uyumlu ok kulakçığı (`120 ms` dwell + tıklama)
+- `electron/island.cjs` — NEX-024 Ada penceresinin konumu, açılma/kapanma ve etkileşim durumu.
+- `electron/foreground.cjs` — Win32 üzerinden hedef monitörde tam ekran, büyütülmüş pencere ve sürükleme algısı.
 - `electron/i18n.cjs` — ana süreç metinleri (tepsi menüsü, dosya diyalogları, hata mesajları; 6 dil), `tm()`, Windows dil listesi ve bölge biçimi; dil IPC `set-language` ile arayüzden gelir
 
 ## Arayüz (`src/`)
 - `src/main.tsx` (giriş), `src/App.tsx` (ana ekran, durum, başlatma, sürükle-bırak, ayar bağlantıları), `src/index.css`, `src/types.ts`
+  - `App.tsx` içinde (03.12 itibarıyla): ayar durumları + `localStorage` `nexus_*` (`autoStart`, `showSearch` / `nexus_show_search`, `autoDiscover`), `activeCategory` / `searchQuery`, `useLayoutEffect` ile kategori geçişi satır satır belirme (`gridRef` + `rowDelays`), başlık, `SEARCH BAR ROW` (koşullu `showSearch`), kategori + sıralama çubuğu, ana kaydırma alanı `main-scroll`, kart ızgarası `sortedApps.map → AppCard`, `SettingsModal` bağlantısı (`toggle-show-search`)
 - `src/components/cards/` — `AppCard` (⋮ menüsü → `ContextMenu`), `AppIcon` (kendi ikonu → klasör → grup → varsayılan; marka logosu yok), `ContextMenu`
 - `src/components/modals/` — `AppModal` (tek uygulama / çalışma grubu), `CategoryModal`, `SettingsModal`
-- `src/components/common/` — `NexusLogo`, `Toast`, `DiscoverBanner` (otomatik keşif)
+- `src/components/common/` — `NexusLogo`, `Toast`
+- `src/components/IslandView.tsx` — Ada’da tek widget, kayan kısayol ikonları ve mini kategori/ayar bölümü.
 - `src/components/widgets/` — `WidgetPanel` (katalog, ekle/kaldır/boyut/sırala, `nexus_widgets`), `ClockWidget`, `WeatherWidget` (Open-Meteo), `CalendarWidget`, `NotesWidget`, `CpuWidget` (CPU + sıcaklık), `GpuWidget` (GPU + sıcaklık, büyükte GPU listesi), `PowerWidget` (CPU/GPU W ve kWh), `SystemWidget` (RAM; tür adı `system`), `hwShared` (halka gösterge, sıcaklık, mini grafik, `usePoll`)
-- `src/data/` — `themes.ts`, `contrast.ts` (yazı rengi: `adaptiveText` kart saydamlığı + duvar kağıdı, koyu temada hep açık; `readableOn` vurgu zemininde okunur yazı), `initialData.ts` (sistem kategorileri `__all__` / `__favorites__`, `categoryLabel`, `initialCategories`, eski kayıt taşıma `migrateCategories`, `fallbackCategory`)
+- `src/data/` — `themes.ts`, `contrast.ts` (yazı rengi: `adaptiveText` kart saydamlığı + duvar kağıdı, koyu temada hep açık; `readableOn` vurgu zemininde okunur yazı), `initialData.ts` (sistem kategorileri `__all__` / `__favorites__`, `categoryLabel`, `initialCategories`, eski kayıt taşıma `migrateCategories`, `fallbackCategory`), `reveal.ts` (NEX-022 kategori geçişi satır satır belirme zamanlaması ve `rowDelays`)
 - `src/i18n/` — `en.ts` (anahtarların tek kaynağı), `tr.ts`, `de.ts`, `zh-CN.ts` (`zhCN`), `pt-BR.ts` (`ptBR`), `ja.ts` (aynı anahtarlar; eksik anahtar derleme hatası), `index.ts` (`t()`, `useI18n()` App'te, `matchLang`, `systemLang`, `setLanguageSetting` → `nexus_language`, Windows bölge biçimi: `sysLocale`, `numberFormat`, `pct`, `firstDayOfWeek`). Yeni dil: sözlük dosyası + `DICTS` + `electron/i18n.cjs` STRINGS. Tema kategori/açıklamaları `theme.<id>.category|desc` anahtarlarında
 
 ## Web sitesi (`docs/`; yayın: public `nexus-site` deposu → aedogan.github.io/nexus-site/)
@@ -73,7 +79,7 @@ nexus/
 - `..\media\screenshots\` — 6 mağaza ekran görüntüsü (PNG 1920×1080, İngilizce, demo verisi; `05_themes` 26.11 yeni Ayarlar ekranıyla) + `README.md` (sıra ve altyazılar)
 
 ## Testler
-- `src/__tests__/` — `App.test.tsx` (dili `tr` ayarlar), `i18n.test.tsx` (dil eşleme, ilk açılış dili, 6 sözlük eşliği ve yer tutucular, kategori taşıma, İngilizce ekran), `contrast.test.ts` (tema okunabilirliği), `SecurityAbuse.test.ts` (yollar proje köküne göre); test verisi `src/__tests__/fixtures/testData.ts` (pakete girmez). Çalıştırma: `npx vitest run`
+- `src/__tests__/` — `App.test.tsx` (dili `tr` ayarlar), `i18n.test.tsx` (dil eşleme, ilk açılış dili, 6 sözlük eşliği ve yer tutucular, kategori taşıma, İngilizce ekran), `contrast.test.ts` (tema okunabilirliği), `reveal.test.ts` (NEX-022 `rowDelays` zamanlaması), `SecurityAbuse.test.ts` (yollar proje köküne göre); test verisi `src/__tests__/fixtures/testData.ts` (pakete girmez). Çalıştırma: `npx vitest run`
 - `tests/e2e/launch/h.cjs` — başlatma/kaydırma testi; `npx electron tests\e2e\launch`
 - `tests/e2e/features/h.cjs` — özellik + widget testi (gizli pencere, ayrı userData); önce `npx vite build --outDir ../work/dist`, sonra `npx electron tests\e2e\features`
 - Testlerin çıktıları (userData, `t/`, `dist/`, ekran görüntüleri) `..\work\` altına yazılır (`WORK = ROOT/../work`).

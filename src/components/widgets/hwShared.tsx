@@ -118,7 +118,8 @@ export const Ring: React.FC<{ value: number | null; size: number; theme: ThemeCo
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={c * (1 - pct / 100)}
-          style={{ transition: 'stroke-dashoffset 0.6s ease, stroke 0.3s' }}
+          // Kayma geçişi (0,6 sn) kaldırıldı (NEX-020): 2 sn'de bir değişen her halka saydam/bulanık pencereyi
+          // geçiş boyunca 60 kare/sn yeniden çizdiriyordu; 3–4 halkayla ~0,26 çekirdek. Değer doğrudan güncellenir.
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">

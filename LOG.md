@@ -3,6 +3,76 @@
 Kısa, tarihli kayıtlar. Ayrıntılı açık işler `IS_PLANI.md`, güncel özet `DURUM.md`.
 Geçici test/deneme dosyaları `work/` altında (git'e girmez).
 
+## 2026-12-13 21:30 (TSİ) — NEX-024 Ada kategori ve geçiş güncellemesi
+- Ayırıcı yukarı taşındı. Önceki, seçili ve sonraki kategori birlikte görünür. Widget ve kısayol geçişleri yönlü kayıp solma animasyonu kullanır.
+- Derleme geçti, birim 53/53, son Electron koşusu 54/54. Gizli pencere ekran görüntüsü `UnknownVizError` verdi. Açık Nexus yeniden başlatılmadı.
+
+## 2026-12-13 20:54 (TSİ) — NEX-024 Ada yatay yerleşime geçti
+- Açık Ada 790 × 140 DIP. Widget, kısayollar ve ayar/kategori alanı aynı yükseklikte yan yana.
+- Derleme ve lint geçti, birim 53/53, Electron 51/51. Elektron testi yatay dizilimi ve eş yüksekliği ölçtü.
+
+## 2026-12-13 20:39 (TSİ) — NEX-024 Ada yerleşimi üç bölümle yenilendi
+- Tek kartlık widget alanı, takvim özeti, üç güç kartı, gecikmeli kısayol adı ve dikey kategori geçişi eklendi.
+- Build ve lint geçti, birim 53/53, Electron 51/51. Canlı kabul bekliyor.
+
+## 2026-12-13 20:15 (TSİ) — NEX-024 Ada modu uygulandı
+- Üst ortadaki saat fareyle mevcut Nexus paneline genişliyor. Ayarlar, hedef monitör, pencere durumu ve tıklama geçişi Electron'a bağlandı.
+- Build ve lint geçti, birim 53/53 ve Electron 44/44. İlk Electron koşusunda test profilindeki eski veriler ve Ada’nın otomatik kapanıştan sonra yeniden açılması düzeltildi. Gizli pencere ekran görüntüsü `UnknownVizError` verdi. Canlı kabul `IS_PLANI.md` NEX-024 kaydında bekliyor.
+
+## 2026-12-07 12:54 (TSİ) — v1.1.6 NSIS ve Store (MSIX) paketleri üretildi ve doğrulandı
+- `package.json` sürümü `1.1.6` yapıldı; `node scripts/pack.cjs` ile [NEXUS-1.1.6-store.appx](release/NEXUS-1.1.6-store.appx) ve [NEXUS-Setup-1.1.6.exe](release/NEXUS-Setup-1.1.6.exe) üretildi.
+- `verify-pack.cjs` doğrulaması hem `win-unpacked\NEXUS.exe` hem de `NEXUS-1.1.6-store.appx` için geçti (`#root 15510 karakter`, `AMD Radeon RX 9070 XT` sensörleri).
+
+## 2026-12-07 12:40 (TSİ) — Kayan çekmece kenar oku artık en üste çıkmıyor
+- `electron/main.cjs`: `drawerTriggerWindow` için `alwaysOnTop: false` yapıldı ve `setAlwaysOnTop(true, 'screen-saver')` kaldırıldı.
+- `sendWindowToBottom()` (`koffi` → `user32.dll` `SetWindowPos(..., HWND_BOTTOM, ..., SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE)`) eklendi; ok kulakçığı açılışta ve çekmece kapanışında diğer pencerelerin/oyunların üstüne çıkmadan Z-order'ın en altında (masaüstü üstünde) kalır.
+- Doğrulama: `node -c electron/main.cjs`, `npm run lint` (0 hata), `npx vitest run` (53/53) ve `SetWindowPos` `koffi` çağrı kontrolü geçti.
+
+## 2026-12-03 17:49 (TSİ) — Kayan çekmece kapalıyken tıklamaların geçmesi düzeltildi
+- `electron/main.cjs`: `closeDrawerNow`, `toggleWindow` ve `window-control` içinde çekmece kapanırken `mainWindow.setIgnoreMouseEvents(true)` + `mainWindow.hide()` zorunlu kılındı; `openDrawer` ve diğer düzen modlarında `setIgnoreMouseEvents(false)` geri açılır. Böylece çekmece kapalıyken altındaki ekran alanı asla tıklamaları bloklamaz.
+
+## 2026-12-03 17:20 (TSİ) — Partner Center Submission 4 (v1.1.5) hazırlandı
+- Partner Center'da (`9P322GQP0JXC`, canlıda `1.1.2` yayında) **Submission 4** (`In draft`) açıldı; Submission options, Properties, Age ratings ve 6 dil Store listings doğrulandı, `en-US` **What's new** notu kaydedildi ve **Packages** sayfası açıldı (164 MB `.appx` kullanıcı tarafından sürüklenip yüklenecek).
+
+## 2026-12-03 17:13 (TSİ) — v1.1.5 Store (MSIX) paketi üretildi ve doğrulandı
+- `package.json` sürümü `1.1.5` yapıldı; `scripts/pack.cjs` içine `electronDist` (`node_modules/electron/dist`) ve `trigger.js` (`browser` hedefi) eklendi.
+- `node scripts/pack.cjs appx` tamamlandı: [NEXUS-1.1.5-store.appx](release/NEXUS-1.1.5-store.appx) üretildi; `verify-pack.cjs` ile hem `win-unpacked\NEXUS.exe` hem de `.appx` içinde arayüz (`#root`) ve GPU sensörleri doğrulandı.
+
+## 2026-12-03 17:03 (TSİ) — Ayarlar tema önizlemesi + otomatik keşif kaldırıldı
+- `SettingsModal.tsx` + 6 dil: Tema başlığından `(10 Seçenek)` sayısı kaldırıldı; tema listesi kapalıyken altında tek sıra seçili tema önizleme kartı (`active-theme-preview`) gösterilir.
+- Otomatik uygulama keşfi (`DiscoverBanner.tsx`, `autoDiscover`, `toggle-auto-discover`) kullanıcı kararıyla projeden tamamen kaldırıldı.
+- Doğrulama: `npm run build` (0 hata), `vitest` 53/53, `oxlint` 0 hata, canlı Electron `tests/e2e/features` 36/36.
+
+## 2026-12-03 16:55 (TSİ) — Kenar kulakçığı Seçenek B (açık) + D (koyu) ve saydamlık senkronu
+- `electron/trigger.html` + `trigger.js` + `main.cjs` + `App.tsx`: Görsel genişlik `17 px` yapıldı; açık temalarda Seçenek B (hap + çift ok `«`), koyu temalarda Seçenek D (noktalı tutamak + tek ok `‹`) kullanılır ve `glassOpacity` (`bgAlpha`) değeriyle cam saydamlığı doğrudan senkronize edildi.
+
+## 2026-12-03 16:32 (TSİ) — NEX-023 tema uyumlu kenar kulakçığı (Edge Ribbon)
+- `electron/trigger.html` + `trigger.js` + `trigger-preload.cjs` + `main.cjs` + `App.tsx`: `3 px` görünmez kenar şeridi yerine, hedef monitörün sağ kenarının ortasında `26×104 px` (~2 ikon yüksekliğinde), sol köşeleri yuvarlatılmış, içinde sola bakan ok ve vurgu çizgisi bulunan tema uyumlu kulakçık eklendi (`set-trigger-theme` IPC ile temayla anında değişir; `120 ms` hover veya tıkla ile çekmeceyi açar; `actualW` hizalamasıyla sağa taşma önlendi).
+- Doğrulama: `npm run build` (0 hata), `vitest` 53/53, `oxlint` 0 hata, canlı Electron `tests/e2e/features` 37/37.
+
+## 2026-12-03 16:26 (TSİ) — NEX-023 Kayan Çekmece düzeltmesi ve Üst Bar kaldırılması
+- **Kayan Çekmece (`right-drawer`):** DOM `mouseleave` yerine çekmece açıkken `200 ms` `screen.getCursorScreenPoint()` + pencere sınırı kontrolüne geçildi (kapalıyken %0 CPU), kapanma gecikmesi `2500 ms` yapıldı ve çekmece açıkken tetikleyici şerit gizlenir.
+- **Üst Bar kaldırıldı:** Kullanıcı kararıyla `top-bar` modu koddan ve 6 dil dosyasından temizlendi.
+- **Doğrulama:** `npm run build` (0 hata), `vitest` 53/53, `oxlint` 0 hata, canlı Electron `tests/e2e/features` 37/37.
+
+## 2026-12-03 16:20 (TSİ) — NEX-023 yeni pencere/bar modları ve çoklu monitör
+- **Çoklu monitör & Kayan Çekmece:** `electron/main.cjs` + `preload.cjs` + `trigger.html/js` ile `right-drawer` (sağ kenarda 3 px tetikleyici, `140 ms` dwell, GPU `translateX` kayma, `350 ms` kapanma gecikmesi, pin/lock), `getDisplays` (`rightmost` varsayılan + bağlı ekranlar) ve `display-added/removed/metrics-changed` desteği eklendi.
+- **Yeni modlar:** `SettingsModal.tsx` ve `App.tsx` içine `Kayan Çekmece (right-drawer)`, `İnce Şerit (slim-rail, 84 px)` ve `Üst Bar (top-bar, 68 px)` eklendi; 6 dil güncellendi.
+- **Doğrulama:** `npm run build` (0 hata), `vitest` 53/53, `oxlint` 0 hata, canlı Electron `tests/e2e/features` 38/38 geçti.
+
+## 2026-12-03 14:46 (TSİ) — NEX-021 ve NEX-022 kullanıcı onayı
+- Kullanıcı canlıda yeni arama çubuğu ayarı ve yumuşatılmış belirme animasyonunu onayladı; [DURUM.md](DURUM.md) ve [IS_PLANI.md](IS_PLANI.md) içinde `tamam` olarak işaretlendi.
+
+## 2026-12-03 13:02 (TSİ) — NEX-022 belirme animasyonu yumuşatıldı
+- [reveal.ts](src/data/reveal.ts) + [App.tsx](src/App.tsx): Başlangıç opaklığı `0.15 → 0` (tam saydam), tek satır parlama süresi `360 ms → 520 ms`, satır aralığı `120 ms` (5 satır hâlâ toplam `1000 ms`) ve yumuşak `cubic-bezier(0.37, 0, 0.63, 1)` (sine ease-in-out) eğrisine alındı.
+- Doğrulama: `npm run build` (0 hata), `vitest` 52/52 geçti.
+
+## 2026-12-03 11:56 (TSİ) — NEX-021 ve NEX-022 uygulandı, NEX-023 planlandı
+- **NEX-021:** Üstteki arama çubuğu Ayarlar'dan gizlenebilir hale getirildi (`nexus_show_search`, varsayılan açık; kapatılınca `searchQuery` sıfırlanır; 6 dilde `settings.showSearch` / `settings.showSearchSub`).
+- **NEX-022:** `src/data/reveal.ts` (`rowDelays`, 5 satır = 1000 ms, `360 ms` fade + `160 ms` satır aralığı) ve `App.tsx` `useLayoutEffect` ile kategori geçişinde satır satır sönükten parlayarak belirme eklendi (`prefers-reduced-motion` destekli).
+- **Doğrulama:** `npm run build` (0 hata), `vitest` 52/52 (yeni `reveal.test.ts` + `App.test.tsx` testleri dahil), `oxlint` 0 hata, canlı Electron `tests/e2e/features` 35/35 geçti.
+- **NEX-023:** Ayarlar > Pencere düzeni modlarına Sağdan Kayan Çekmece (çoklu monitör seçimi), Sağ İnce Şerit ve Üst Bar planı `IS_PLANI.md`'ye eklendi.
+
 ## 25 Kasım 2026
 - İnceleme (kod değişikliği yok): tsc + vite build geçti, vitest 33/33, oxlint 0 hata / 15 uyarı.
   `npm audit --omit=dev` 0 açık; dev bağımlılıklarda 15 açık (2 kritik, 5 yüksek). Electron 44.5.1 için yüksek seviyeli uyarı var.
@@ -190,6 +260,38 @@ Geçici test/deneme dosyaları `work/` altında (git'e girmez).
 - 19:2x Temizlik (kullanıcı isteği): 1.1.0/1.1.1 appx + kurulumları, `work\NEXUS.exe.yedek` (Electron 44.5.1), `work\dist`, test kopyaları, bozuk `Desktop\NEXUS.lnk` (eski `C:\Projeler\nexus`) → Geri Dönüşüm Kutusu.
 - Günlük NEXUS kurulu sürüme geçti (NSIS 1.1.2, sonra 1.1.3; `/S`, kullanıcı kurulumu). İlk açılışta GPU/Güç "bilgi alınamadı" → **ikinci kök neden:** `pack.cjs` koffi/src'yi siliyordu, koffi 3.3.8 `index.cjs` → `./src/koffi/index.cjs` istiyor ("Cannot find module"). Tüm paketli sürümlerde (Store 1.1.0 dahil) sensörler ölüydü; geliştirme exe'sinde kaynak tam olduğu için görünmedi.
 - Düzeltme: koffi/src pakette kalır (662 KB). `verify-pack.cjs`e sensör kontrolü eklendi (`getSensorStats` en az bir GPU döndürmeli); eski win-unpacked'te KALDI, yenide GEÇTİ. Betiğin appx açıcısı URL kodlu adları (`%40koromix`) çözmüyordu, sahte KALDI verdi → `unquote` ile düzeltildi.
-- Sürüm 1.1.3; `node scripts/pack.cjs` tam çalıştı, win-unpacked + appx GEÇTİ (arayüz + sensör: AMD Radeon RX 9070 XT). 1.1.2 dosyaları çöp kutusuna. Kurulu 1.1.3: GPU %21 / 37 °C, güç CPU 29 W / GPU 22 W (`..\work\bos-pencere\kurulu-113.png`). CPU sıcaklığı "-" (geliştirme sürümüyle karşılaştırılmadı).
+- Sürüm 1.1.3; `node scripts/pack.cjs` tam çalıştı, win-unpacked + appx GEÇTİ (arayüz + sensör: AMD Radeon RX 9070 XT). 1.1.2 dosyaları çöp kutusuna. Kurulu 1.1.3: GPU %21 / 37 °C, güç CPU 29 W / GPU 22 W (`..\work\bos-pencere\kurulu-113.png`). CPU sıcaklığı "-".
+- CPU sıcaklığı incelemesi (kullanıcı: "önceden çalışıyordu"): kaynak yalnız PDH "Thermal Zone Information" (kod 65d79dc'den beri değişmedi). Aynı anda ayrı profille ölçüm (`..\work\bos-pencere\sicaklik.mjs`): geliştirme exe'si de kurulu 1.1.3 de cpuTemp = null (6/6). Windows'un kendi sayacı (`Get-Counter '\Isı Dilimi Bilgileri(*)\Sıcaklık'`) "instance is not present": bu açılışta (27.11 01:58) ACPI ısı bölgesi yok. Paketleme kaynaklı değil. Önceki çalışan değerin kaydı bulunamadı; açılışa göre değişip değişmediği yeniden başlatmadan sonra kontrol edilecek. Kullanıcı: Monster Kontrol Merkezi sıcaklığı gösteriyor (kendi sürücüsüyle); Windows sayacı Store uyumu için bilerek seçilmişti. Karar: yapı değişmez, widget metni değişmez; önemli olan müşteride çalışması. 1.1.3 olduğu gibi gönderilir.
 - Denenmedi: Store'un kendi kurulumu, NVIDIA/Intel, Windows 10.
 - 19:2x MSIX testi (kullanıcı kendi NEXUS'unu kapattı; yönetici yok, imzalı kurulum yapılamadı → `Add-AppxPackage -Register` ile gevşek paket, `shell:AppsFolder\…!NEXUS` ile Başlat'tan açılır gibi): **1.1.0 (Store'daki) → pencere var ama yalnız duvar kağıdı görünüyor; 1.1.2 → arayüz görünüyor** (`..\work\bos-pencere\msix-110.png`, `msix-112.png`, betik `pencere.ps1`). Test paketi kaldırıldı. Not: bu kayıt yönteminde uygulama kullanıcının gerçek `%APPDATA%\nexus` verisini okudu; `window-bounds.json` yeniden yazıldı, ilk (geçersiz) testten `DevToolsActivePort` kaldı.
+
+## 29.11.2026 — Store aramada görünürlük: yeni ad + arama terimi (1.1.4)
+- Kullanıcı kararı: ad "NEXUS: App Launcher & PC Monitor" (eski "Nexus: Your Desktop Hub"; "Nexus" adı Winstep Nexus Dock ile çakışıyor). Son arama terimi tüm dillerde "productivity" karşılığı yerine "dock". Dış tanıtım yapılmayacak (GitHub private).
+- `build/store-identity.json` displayName yeni ad; sürüm 1.1.4. İlk paketleme MakeAppx 0x80080204 ile kaldı: electron-builder adı manifeste kaçışsız yazıyor ("&"). `scripts/pack.cjs` displayName'i XML kaçışlıyor.
+- `node scripts/pack.cjs appx` GEÇTİ (arayüz + sensör, `..\work\pack\dogrulama\NEXUS-1.1.4-store.png`); manifest `<DisplayName>NEXUS: App Launcher &amp; PC Monitor</DisplayName>`, Version 1.1.4.0. NSIS üretilmedi.
+- Bekleyen: Partner Center'da adı ayırmak (Uygulama adı yönetimi), yeni gönderimde 1.1.4 paketi + 6 dilde ürün adı ve anahtar kelime. Ad ayrılmadan paket reddedilir. Chrome eklentisi bağlı değildi, girilmedi.
+- Denenmedi: Store'un kendi kurulumu, NVIDIA/Intel, Windows 10.
+- Aynı gün kullanıcı: uygulamanın kendisi değişmesin, yalnız Store sayfası. store-identity.json, package.json (1.1.3) ve pack.cjs geri alındı; 1.1.4 appx Geri Dönüşüm Kutusu'na. Not: ad kaçışı sorunu duruyor, adında '&' olan bir paket üretilirse pack.cjs'e eklenmeli. Ad yalnız Partner Center'da (ayır + listede seç) denenecek; MSIX'te listedeki adın paket DisplayName'iyle eşleşmesi zorunluysa ad değişikliği yapılamaz.
+
+## 29.11.2026 (gece) — İşlemci tüketimi: sürekli yeniden çizim + PowerShell'siz süreç listesi (NEX-020)
+- Ölçüm düzeneği `..\work\perf\olc.mjs`: kullanıcının Local Storage'ı kopyalanır (8 kart, 5 widget, 2 çalışan uygulama), geliştirme exe'si ayrı profille açılır, CDP ile koşul uygulanır; yalnız o profilin süreçleri ölçülür, her ölçümde `visibilityState` yazılır. Not: ilk teşhis koşusunda pencere örtülüp çizim durduğu için "%0,1" sonuçları geçersizdi; görünürlük kaydı bu yüzden eklendi.
+- Kök nedenler (ayırıcı test, 20 sn, görünür): (1) çalışan uygulama noktasındaki sonsuz `animate-pulse` — kapatınca %93 → %28 çekirdek; (2) halka göstergenin 0,6 sn `stroke-dashoffset` geçişi (2 sn'de bir) — yalnız SVG geçişleri kapatınca %27,5 → %1,3, geri açınca %27. Bulanıklık (`backdrop-filter`) tek başına maliyet değil.
+- Düzeltme: `AppCard.tsx` nokta 3 kez (~6 sn) yanıp söner, sonra sabit; `hwShared.tsx` Ring geçişi kaldırıldı (değer 2 sn'de bir doğrudan güncellenir). Sonuç: **%93 → %0,5–1,3 çekirdek** (iki koşu). Bellek değişmedi (~385 MB).
+- Yeni `electron/processes.cjs`: çalışan süreç yolları koffi + kernel32 (`K32EnumProcesses`, `OpenProcess` sınırlı sorgu, `QueryFullProcessImageNameW`); `main.cjs getRunningExePaths` önce bunu, olmazsa eski PowerShell'i kullanır. Eşdeğerlik (`..\work\perf\esdeger.cjs`): PowerShell'in 56 yolunun hepsi bulunuyor (tek fark: PowerShell sadeleşmemiş `bin\..\usr` yolu veriyordu), ek 11 yol yönetici olarak çalışan programlar; 461 ms → ortanca 4,9 ms. Davranış farkı: yönetici olarak çalışan program artık "çalışıyor" görünür; NEXUS yönetici değilse Kapat "erişim reddedildi" der (önce "süreç bulunamadı").
+- Kalan PowerShell kullanımları yalnız isteğe bağlı: ikon çıkarma son yedeği (uygulama eklerken), yönetici olarak başlatma (UAC), kullanıcının kendi .ps1 betikleri. Zamanlı/odakta çalışan PowerShell kalmadı.
+- Denetim: `npm run build`, oxlint 0 hata, vitest 46/46, e2e features 31/31 (temiz profil; eski `..\work\ud-features` önceki koşulardan 8 widget taşıdığı için sürükle/kaldır 2 KALDI veriyordu → `ud-features.eski-20261129` olarak kenara alındı), e2e launch önceki gibi. Ekran kartına/bu PC'ye özel ayar yok (CSS + kernel32).
+- Denenmedi: paketli sürüm (NSIS/MSIX) ve kurulu günlük NEXUS — hâlâ 1.1.3; NVIDIA/Intel; Windows 10. Ağ servisini süreç içine alma ve gizliyken bellek kırpma kullanıcı kararıyla ertelendi.
+
+## 30.11.2026 — 1.1.4 paketi (NEX-020 düzeltmeleriyle)
+- Sürüm 1.1.4 (`npm version --no-git-tag-version`); `node scripts/pack.cjs` NSIS + MSIX üretti, doğrulama GEÇTİ: win-unpacked ve `release\NEXUS-1.1.4-store.appx` (arayüz + sensör AMD RX 9070 XT, `..\work\pack\dogrulama\NEXUS-1.1.4-store.png`). store-identity.json değişmedi (görünen ad "Nexus: Your Desktop Hub").
+- Aynı düzenekle (`..\work\perf\olc.mjs`, kullanıcının verisinin kopyası, görünür, 20 sn): **appx içindeki exe %0,9 / %1,2 çekirdek, ~385 MB**; kurulu 1.1.3 **%100,8 çekirdek** (GPU süreci %93). Paketli (karartılmış) sürümde çalışan uygulama durumu koffi yoluyla okunuyor (2 yeşil nokta).
+- Kullanıcı tercihi: günlük NEXUS Store'da yayınlanan sürüm olsun. Sıradaki: kullanıcı 1.1.4 appx'i Partner Center'a yükler; yayınlanınca NSIS kurulumu kaldırılır, Store'dan kurulur (iki NEXUS olmasın).
+- Günlük NEXUS 1.1.4'e geçti (30.11, kullanıcı isteği): kurulu 1.1.3 kapatıldı (`taskkill /T /F`), `NEXUS-Setup-1.1.4.exe /S` çıkış 0, exe sürümü 1.1.4.0, HKCU Run değeri aynı. Kullanıcının verisiyle arayüz çizildi (`..\work\perf\kurulu-114.png`). Ölçüm (pencere görünür, 20 sn): **%2,8 çekirdek, 381 MB** (önce, 29.11 aynı yöntem: GPU süreci tek başına ~%65 çekirdek, ~380 MB).
+- Not: Claude'un kabuğundan `Start-Process` ile açılan NEXUS komut bitince kabukla birlikte kapandı (çökme kaydı yok). Kullanıcının NEXUS'u kabuktan bağımsız açılmalı (`Win32_Process Create`, kısayol ya da Run).
+- Denenmedi: Store'un kendi kurulumu, NVIDIA/Intel, Windows 10. Commit yok.
+
+## 13.12.2026 — PixelPerch incelemesi (yalnız inceleme, kod değişmedi)
+- Kullanıcı üstten açılan "ada" arayüzünü beğendi; NEXUS'a uyarlanması konuşuluyor, karar yok. Bulgular ve kaynak kopyası: `../work/perch-inceleme/BULGULAR.md`.
+
+## 2026-12-14: Depo herkese acildi
+- README yenilendi (Store ve site baglantilari, ucretsiz bilgisi). 1.1.6 ve NEX-024 degisiklikleri commit edildi, `AEDogan/Nexus` public yapildi. Vitest 53/53, tsc ve vite build temiz; e2e bu oturumda kosulmadi.

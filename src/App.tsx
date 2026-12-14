@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { NexusApp, ThemeId, ToastMessage, LayoutMode, SortMode } from './types';
+import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { NexusApp, ThemeId, ToastMessage, LayoutMode, SortMode, DisplayOption, IslandState } from './types';
 import { THEMES } from './data/themes';
 import { INITIAL_APPS, initialCategories, migrateCategories, CAT_ALL, CAT_FAVORITES, isSystemCategory, categoryLabel, fallbackCategory } from './data/initialData';
 import { adaptiveText, readableOn } from './data/contrast';
+import { rowDelays, REVEAL_FADE_MS, REVEAL_FROM_OPACITY, REVEAL_EASING } from './data/reveal';
 import { useI18n, sysLocale } from './i18n';
 import { AppCard } from './components/cards/AppCard';
 import { AppIcon } from './components/cards/AppIcon';
@@ -10,8 +11,8 @@ import { SettingsModal } from './components/modals/SettingsModal';
 import { AppModal } from './components/modals/AppModal';
 import { CategoryModal } from './components/modals/CategoryModal';
 import { ToastContainer } from './components/common/Toast';
-import { WidgetPanel } from './components/widgets/WidgetPanel';
-import { DiscoverBanner, DiscoveredShortcut } from './components/common/DiscoverBanner';
+import { WidgetPanel, useStoredWidgets } from './components/widgets/WidgetPanel';
+import { IslandView } from './components/IslandView';
 import { NexusLogo, NexusLogoStyle } from './components/common/NexusLogo';
 import {
   Search,
@@ -33,7 +34,9 @@ import {
   ChevronRight,
   Trash2,
   Edit3,
-  Lock
+  Lock,
+  Pin,
+  PinOff
 } from 'lucide-react';
 
 type AppWithRunTime = NexusApp & { lastRunTime?: number };
@@ -57,6 +60,24 @@ const getLastRunTime = (app: NexusApp, now: number): number => {
   const parsed = Date.parse(app.lastRun!);
   return Number.isFinite(parsed) ? parsed : 0;
 };
+
+function IslandClock({ color }: { color: string }) {
+  const [formatter] = useState(() => new Intl.DateTimeFormat(sysLocale(), {
+    hour: '2-digit',
+    minute: '2-digit'
+  }));
+  const [time, setTime] = useState(() => formatter.format(Date.now()));
+  useEffect(() => {
+    const timer = window.setInterval(() => setTime(formatter.format(Date.now())), 1000);
+    return () => window.clearInterval(timer);
+  }, [formatter]);
+  return (
+    <div className="nexus-island-clock" data-testid="island-clock">
+      <Clock size={13} color={color} aria-hidden="true" />
+      <time>{time}</time>
+    </div>
+  );
+}
 
 export default function App() {
   // Dil değişince tüm ekran yeniden çizilir (t() geçerli dili kullanır)
@@ -84,9 +105,34 @@ export default function App() {
     localStorage.setItem('nexus_glass_opacity', String(glassOpacity));
   }, [glassOpacity]);
 
+  useEffect(() => {
+    const f = Math.max(0, Math.min(100, glassOpacity)) / 100;
+    const minA = currentTheme.isLight ? 0.02 : 0.05;
+    const maxA = currentTheme.isLight ? 0.82 : 0.88;
+    const bgAlpha = minA + (maxA - minA) * f;
+    (window as any).electronAPI?.setTriggerTheme?.({
+      bodyBg: currentTheme.bodyBg,
+      cardBorder: currentTheme.cardBorder,
+      accent: currentTheme.accent,
+      textPrimary: currentTheme.textPrimary,
+      isLight: currentTheme.isLight,
+      bgAlpha
+    });
+  }, [currentTheme, glassOpacity]);
+
   // --- WIDGET & LAYOUT MODE STATE ---
   const [layoutMode, setLayoutMode] = useState<LayoutMode>(() => {
-    return (localStorage.getItem('nexus_layout_mode') as LayoutMode) || 'right-dock';
+    const saved = localStorage.getItem('nexus_layout_mode');
+    return (saved && saved !== 'top-bar' ? saved : 'right-dock') as LayoutMode;
+  });
+  const [targetDisplay, setTargetDisplay] = useState<string>(() => {
+    return localStorage.getItem('nexus_target_display') || 'rightmost';
+  });
+  const [displays, setDisplays] = useState<DisplayOption[]>([]);
+  const [islandState, setIslandState] = useState<IslandState | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState<boolean>(true);
+  const [drawerPinned, setDrawerPinned] = useState<boolean>(() => {
+    return localStorage.getItem('nexus_drawer_pinned') === 'true';
   });
   const [isPinned, setIsPinned] = useState<boolean>(() => {
     return localStorage.getItem('nexus_is_pinned') === 'true';
@@ -96,14 +142,43 @@ export default function App() {
 
   useEffect(() => {
     localStorage.setItem('nexus_layout_mode', layoutMode);
+    localStorage.setItem('nexus_target_display', targetDisplay);
     if (isInitialLayoutMount.current) {
       isInitialLayoutMount.current = false;
+      if (layoutMode === 'right-drawer' || layoutMode === 'slim-rail' || layoutMode === 'island') {
+        (window as any).electronAPI?.setLayoutMode?.(layoutMode, targetDisplay);
+      }
       return;
     }
     if (typeof window !== 'undefined' && (window as any).electronAPI?.setLayoutMode) {
-      (window as any).electronAPI.setLayoutMode(layoutMode);
+      (window as any).electronAPI.setLayoutMode(layoutMode, targetDisplay);
     }
-  }, [layoutMode]);
+  }, [layoutMode, targetDisplay]);
+
+  useEffect(() => {
+    const api = typeof window !== 'undefined' ? (window as any).electronAPI : null;
+    if (!api) return;
+    api.getDisplays?.().then((list: DisplayOption[]) => {
+      if (Array.isArray(list)) setDisplays(list);
+    }).catch(() => {});
+    const offDisplays = api.onDisplaysChanged?.((list: DisplayOption[]) => {
+      if (Array.isArray(list)) setDisplays(list);
+    });
+    const offDrawer = api.onDrawerState?.((state: { open?: boolean }) => {
+      if (typeof state?.open === 'boolean') setDrawerOpen(state.open);
+    });
+    const offIsland = api.onIslandState?.(setIslandState);
+    return () => {
+      offDisplays?.();
+      offDrawer?.();
+      offIsland?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('nexus_drawer_pinned', String(drawerPinned));
+    (window as any).electronAPI?.setDrawerPinned?.(drawerPinned);
+  }, [drawerPinned]);
 
   useEffect(() => {
     localStorage.setItem('nexus_is_pinned', String(isPinned));
@@ -393,7 +468,7 @@ export default function App() {
 
   // --- SETTINGS TOGGLES ---
   const [autoStart, setAutoStart] = useState(() => localStorage.getItem('nexus_auto_start') === 'true');
-  const [autoDiscover, setAutoDiscover] = useState(() => localStorage.getItem('nexus_auto_discover') !== 'false');
+  const [showSearch, setShowSearch] = useState(() => localStorage.getItem('nexus_show_search') !== 'false');
 
   useEffect(() => { localStorage.setItem('nexus_auto_start', String(autoStart)); }, [autoStart]);
   // Windows'taki gerçek "başlangıçta çalıştır" durumunu oku (tepsi menüsüyle de değişebilir)
@@ -411,11 +486,48 @@ export default function App() {
     const actual = await a.setAutoStart(!autoStart);
     setAutoStart(Boolean(actual));
   };
-  useEffect(() => { localStorage.setItem('nexus_auto_discover', String(autoDiscover)); }, [autoDiscover]);
+  useEffect(() => { localStorage.setItem('nexus_show_search', String(showSearch)); }, [showSearch]);
+  useEffect(() => { if (!showSearch) setSearchQuery(''); }, [showSearch]);
 
   // --- UI STATES ---
   const [activeCategory, setActiveCategory] = useState<string>(CAT_ALL);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const revealAnimsRef = useRef<Animation[]>([]);
+  const hasMountedCategoryRef = useRef(false);
+
+  useLayoutEffect(() => {
+    if (!hasMountedCategoryRef.current) {
+      hasMountedCategoryRef.current = true;
+      return;
+    }
+    const cancelAll = () => {
+      for (const anim of revealAnimsRef.current) {
+        try { anim.cancel(); } catch { /* ignore */ }
+      }
+      revealAnimsRef.current = [];
+    };
+    cancelAll();
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+    const grid = gridRef.current;
+    if (!grid) return;
+    const children = Array.from(grid.children) as HTMLElement[];
+    if (children.length === 0) return;
+
+    const delays = rowDelays(children.map((el) => el.offsetTop));
+    for (let i = 0; i < children.length; i++) {
+      const el = children[i];
+      if (typeof el.animate !== 'function') continue;
+      const anim = el.animate(
+        [{ opacity: REVEAL_FROM_OPACITY }, { opacity: 1 }],
+        { duration: REVEAL_FADE_MS, delay: delays[i], easing: REVEAL_EASING, fill: 'backwards' }
+      );
+      revealAnimsRef.current.push(anim);
+    }
+    return cancelAll;
+  }, [activeCategory]);
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
   const [categoryContextMenu, setCategoryContextMenu] = useState<{
     x: number;
@@ -628,35 +740,6 @@ export default function App() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // Otomatik keşifte bulunan kısayolları kütüphaneye ekle (ikonlar sonra otomatik çıkarılır)
-  const handleAddDiscovered = (items: DiscoveredShortcut[]) => {
-    const cat = !isSystemCategory(activeCategory) ? activeCategory : fallbackCategory(categories);
-    const existing = new Set(apps.map((a) => (a.path || '').toLowerCase()));
-    const fresh = items.filter((i) => !existing.has(i.path.toLowerCase()));
-    if (fresh.length === 0) return;
-    const now = Date.now();
-    const newApps: NexusApp[] = fresh.map((i, idx) => ({
-      id: `app-${now}-${idx}`,
-      name: i.name,
-      category: cat,
-      type: 'exe',
-      path: i.path,
-      arguments: '',
-      workingDirectory: '',
-      runAsAdmin: false,
-      version: '1.0.0',
-      description: '',
-      icon: i.name,
-      favorite: false,
-      tags: [t('tag.general')],
-      lastRun: '',
-      runCount: 0,
-      status: 'idle'
-    }));
-    setApps((prev) => [...newApps, ...prev]);
-    addToast(t('toast.discoverAdded.title'), t('toast.discoverAdded.msg', { n: newApps.length, cat }), 'success');
-  };
 
   const handleOpenLocation = async (item: NexusApp) => {
     const target = item.path || item.workingDirectory;
@@ -1020,7 +1103,7 @@ export default function App() {
 
   // --- FILTERED APPS ---
   const filteredApps = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
+    const q = layoutMode === 'island' ? '' : searchQuery.toLowerCase().trim();
 
     return apps.filter((app) => {
       const matchesSearch =
@@ -1036,7 +1119,7 @@ export default function App() {
       if (activeCategory === CAT_FAVORITES) return app.favorite;
       return app.category === activeCategory;
     });
-  }, [apps, activeCategory, searchQuery]);
+  }, [apps, activeCategory, searchQuery, layoutMode]);
 
   // --- SORTED APPS ---
   const sortedApps = useMemo(() => {
@@ -1097,8 +1180,35 @@ export default function App() {
 
   const computedOverlay = 'none';
 
-  const isDock = layoutMode === 'right-dock';
+  const isIsland = layoutMode === 'island';
+  const widgets = useStoredWidgets(isIsland);
+  const hasNativeIsland = isIsland && Boolean((window as any).electronAPI?.setIslandInteraction);
+  const islandOpen = !hasNativeIsland || islandState?.open === true;
+  const isDrawer = layoutMode === 'right-drawer';
+  const isRail = layoutMode === 'slim-rail';
+  const isDock = layoutMode === 'right-dock' || isDrawer;
   const isFloating = layoutMode === 'floating-widget';
+
+  const isModalOpen = isSettingsOpen || isAppModalOpen || isCategoryModalOpen;
+  const isPanelLocked =
+    isModalOpen ||
+    Boolean(activeMenuId) ||
+    Boolean(categoryContextMenu) ||
+    Boolean(draggedAppId) ||
+    isDraggingExternal;
+
+  useEffect(() => {
+    if (!isDrawer) return;
+    (window as any).electronAPI?.setDrawerLocked?.(isPanelLocked);
+  }, [isDrawer, isPanelLocked]);
+
+  useEffect(() => {
+    if (!isIsland) {
+      setIslandState(null);
+      return;
+    }
+    (window as any).electronAPI?.setIslandInteraction?.(isPanelLocked, isModalOpen);
+  }, [isIsland, isPanelLocked, isModalOpen]);
 
   const sortOptions = [
     { id: 'custom', label: t('sort.custom'), icon: Move },
@@ -1115,22 +1225,101 @@ export default function App() {
   // Vurgu rengi zeminli (seçili) öğelerde okunur yazı (Carbon Matrix'te vurgu açık gri)
   const onAccent = readableOn(currentTheme.accent);
 
-  return (
+  const overlays = (
+    <>
+      {/* MODALS */}
+      <SettingsModal
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        currentTheme={currentTheme}
+        onSelectTheme={(id) => {
+          setThemeId(id);
+          addToast(t('toast.themeApplied.title'), t('toast.themeApplied.msg', { name: THEMES[id].name }), 'success');
+        }}
+        glassOpacity={glassOpacity}
+        onGlassOpacityChange={setGlassOpacity}
+        layoutMode={layoutMode}
+        onLayoutModeChange={setLayoutMode}
+        targetDisplay={targetDisplay}
+        onTargetDisplayChange={setTargetDisplay}
+        displays={displays}
+        autoStart={autoStart}
+        onToggleAutoStart={toggleAutoStart}
+        showSearch={showSearch}
+        onToggleShowSearch={() => setShowSearch((v) => !v)}
+        onResetLibrary={handleResetLibrary}
+      />
+
+      <AppModal
+        isOpen={isAppModalOpen}
+        onClose={() => {
+          setIsAppModalOpen(false);
+          setEditingApp(null);
+        }}
+        onSave={handleSaveApp}
+        allApps={apps}
+        categories={categories}
+        initialApp={editingApp}
+        defaultCategory={activeCategory}
+        theme={currentTheme}
+      />
+
+      <CategoryModal
+        isOpen={isCategoryModalOpen}
+        onClose={() => setIsCategoryModalOpen(false)}
+        categories={categories}
+        apps={apps}
+        onAddCategory={handleAddCategory}
+        onRenameCategory={handleRenameCategory}
+        onDeleteCategory={handleDeleteCategory}
+        theme={currentTheme}
+      />
+
+      {/* TOAST NOTIFICATIONS */}
+      <ToastContainer
+        toasts={toasts}
+        onDismiss={removeToast}
+        theme={currentTheme}
+      />
+    </>
+  );
+
+  const panel = isIsland ? (
+    <div className="nexus-panel" data-testid="nexus-container" inert={!islandOpen}>
+      <IslandView
+        open={islandOpen}
+        widgets={widgets.widgets}
+        apps={sortedApps}
+        categories={categories}
+        category={activeCategory}
+        theme={currentTheme}
+        onPatchWidget={widgets.patchWidgetData}
+        onLaunch={handleLaunch}
+        onCategoryChange={setActiveCategory}
+        onSettings={() => setIsSettingsOpen(true)}
+      />
+      {overlays}
+    </div>
+  ) : (
     <div
       data-testid="nexus-container"
+      onMouseEnter={() => { if (isDrawer) (window as any).electronAPI?.drawerMouseEnter?.(); }}
+      onMouseLeave={() => { if (isDrawer) (window as any).electronAPI?.drawerMouseLeave?.(); }}
       onDragEnter={handleWindowDragEnter}
       onDragOver={handleWindowDragOver}
       onDragLeave={handleWindowDragLeave}
       onDrop={handleWindowDrop}
-      className={`h-screen font-sans flex flex-col selection:bg-teal-500/20 select-none overflow-x-hidden relative transition-colors duration-300 rounded-[16px] overflow-hidden ${
-        isDock ? 'p-3 sm:p-4' : 'p-5 sm:p-6'
+      className={`nexus-panel h-screen font-sans flex flex-col selection:bg-teal-500/20 select-none overflow-x-hidden relative transition-colors duration-300 rounded-[16px] overflow-hidden ${
+        isRail ? 'p-2' : isDock ? 'p-3 sm:p-4' : 'p-5 sm:p-6'
       }`}
       style={{
         backgroundColor: computedBg,
         backgroundImage: computedOverlay,
         backdropFilter: 'blur(20px) saturate(180%)',
         WebkitBackdropFilter: 'blur(20px) saturate(180%)',
-        color: currentTheme.textPrimary
+        color: currentTheme.textPrimary,
+        transform: isDrawer && !drawerOpen && !drawerPinned ? 'translateX(100%)' : 'translateX(0)',
+        transition: isDrawer ? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)' : undefined
       }}
     >
       {/* EXTERNAL FILE DROP OVERLAY */}
@@ -1199,7 +1388,24 @@ export default function App() {
         <div className="flex-1 h-7 cursor-grab active:cursor-grabbing mx-2" title={t('header.dragHint')} />
 
         {/* RIGHT ACTIONS & WINDOW CONTROLS */}
+        {!isRail && (
         <div className="no-drag flex items-center gap-1 shrink-0">
+          {isDrawer && (
+            <button
+              data-testid="pin-drawer-btn"
+              onClick={() => setDrawerPinned((v) => !v)}
+              className="p-1.5 rounded-xl border transition-all hover:scale-105 active:scale-95 shadow-xs"
+              style={{
+                backgroundColor: drawerPinned ? currentTheme.accentBg : computedCardBg,
+                borderColor: drawerPinned ? currentTheme.accent : currentTheme.cardBorder,
+                color: drawerPinned ? currentTheme.accent : currentTheme.textPrimary,
+                backdropFilter: currentTheme.glassBackdrop
+              }}
+              title={drawerPinned ? t('header.unpinDrawer') : t('header.pinDrawer')}
+            >
+              {drawerPinned ? <PinOff size={14} /> : <Pin size={14} />}
+            </button>
+          )}
           <button
             data-testid="add-app-btn"
             onClick={() => {
@@ -1252,40 +1458,90 @@ export default function App() {
             <X size={13} />
           </button>
         </div>
-      </div>
-
-      {/* SEARCH BAR ROW (SLEEK & FULL-WIDTH) */}
-      <div className="relative w-full mb-3 group">
-        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-          <Search size={13} style={{ color: currentTheme.textPrimary }} />
-        </div>
-        <input
-          data-testid="search-input"
-          type="text"
-          placeholder={t('search.placeholder')}
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="w-full text-xs rounded-full py-1.5 pl-8 pr-7 border transition-all focus:outline-none focus:ring-2 focus:ring-teal-500/30 font-medium placeholder:text-slate-500 dark:placeholder:text-slate-400"
-          style={{
-            backgroundColor: currentTheme.isLight ? 'rgba(255, 255, 255, 0.88)' : 'rgba(15, 23, 42, 0.88)',
-            borderColor: currentTheme.cardBorder,
-            color: currentTheme.textPrimary,
-            backdropFilter: 'blur(12px)',
-            WebkitBackdropFilter: 'blur(12px)',
-            boxShadow: currentTheme.isLight ? '0 2px 10px rgba(13, 148, 136, 0.08), inset 0 0 0 1px rgba(255, 255, 255, 0.8)' : 'inset 0 2px 4px rgba(0,0,0,0.3)'
-          }}
-        />
-        {searchQuery && (
-          <button
-            data-testid="clear-search-btn"
-            onClick={() => setSearchQuery('')}
-            className="absolute inset-y-0 right-0 pr-2.5 flex items-center opacity-70 hover:opacity-100"
-            style={{ color: currentTheme.textPrimary }}
-          >
-            <X size={12} />
-          </button>
         )}
       </div>
+
+      {/* SLIM RAIL MODE (84 px vertical icon bar) */}
+      {isRail && (
+        <div data-testid="slim-rail-view" className="flex-1 flex flex-col items-center gap-2 overflow-hidden">
+          <div className="flex flex-col items-center gap-1.5 w-full overflow-y-auto custom-scrollbar flex-1 py-1">
+            {sortedApps.map((app) => (
+              <button
+                key={app.id}
+                type="button"
+                data-testid={`rail-app-${app.id}`}
+                onClick={() => handleLaunch(app)}
+                title={app.name}
+                className="w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 transition-transform hover:scale-105 active:scale-95"
+                style={{
+                  backgroundColor: computedCardBg,
+                  borderColor: app.status === 'running' ? '#10b981' : currentTheme.cardBorder
+                }}
+              >
+                <AppIcon name={app.name} icon={app.icon} type={app.type} customUrl={app.iconDataUrl} iconDataUrl={app.iconDataUrl} size={26} />
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-col items-center gap-1.5 pt-2 border-t w-full" style={{ borderColor: currentTheme.cardBorder }}>
+            <button
+              type="button"
+              data-testid="rail-settings-btn"
+              onClick={() => { setLayoutMode('right-dock'); setIsSettingsOpen(true); }}
+              className="w-10 h-10 rounded-xl border flex items-center justify-center hover:scale-105 transition-transform"
+              style={{ backgroundColor: computedCardBg, borderColor: currentTheme.cardBorder, color: currentTheme.textPrimary }}
+              title={t('header.settings')}
+            >
+              <Settings size={15} />
+            </button>
+            <button
+              type="button"
+              data-testid="rail-close-btn"
+              onClick={handleClose}
+              className="w-10 h-8 rounded-xl flex items-center justify-center opacity-70 hover:opacity-100 hover:bg-red-500/10 hover:text-red-500"
+              title={t('common.close')}
+            >
+              <X size={13} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!isRail && (
+      <>
+      {/* SEARCH BAR ROW (SLEEK & FULL-WIDTH) */}
+      {showSearch && (
+        <div className="relative w-full mb-3 group">
+          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+            <Search size={13} style={{ color: currentTheme.textPrimary }} />
+          </div>
+          <input
+            data-testid="search-input"
+            type="text"
+            placeholder={t('search.placeholder')}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full text-xs rounded-full py-1.5 pl-8 pr-7 border transition-all focus:outline-none focus:ring-2 focus:ring-teal-500/30 font-medium placeholder:text-slate-500 dark:placeholder:text-slate-400"
+            style={{
+              backgroundColor: currentTheme.isLight ? 'rgba(255, 255, 255, 0.88)' : 'rgba(15, 23, 42, 0.88)',
+              borderColor: currentTheme.cardBorder,
+              color: currentTheme.textPrimary,
+              backdropFilter: 'blur(12px)',
+              WebkitBackdropFilter: 'blur(12px)',
+              boxShadow: currentTheme.isLight ? '0 2px 10px rgba(13, 148, 136, 0.08), inset 0 0 0 1px rgba(255, 255, 255, 0.8)' : 'inset 0 2px 4px rgba(0,0,0,0.3)'
+            }}
+          />
+          {searchQuery && (
+            <button
+              data-testid="clear-search-btn"
+              onClick={() => setSearchQuery('')}
+              className="absolute inset-y-0 right-0 pr-2.5 flex items-center opacity-70 hover:opacity-100"
+              style={{ color: currentTheme.textPrimary }}
+            >
+              <X size={12} />
+            </button>
+          )}
+        </div>
+      )}
 
       {/* CATEGORY & SORT BAR */}
       <div className="flex items-center gap-1.5 mb-3 select-none relative">
@@ -1675,13 +1931,13 @@ export default function App() {
 
       {/* COMPACT APP GRID (widget'lar ve keşif bandı da bu kaydırma alanında) */}
       <div data-testid="main-scroll" className="flex-1 flex flex-col overflow-y-auto pr-1 sm:pr-2 custom-scrollbar">
-        <DiscoverBanner enabled={autoDiscover} apps={apps} theme={currentTheme} onAdd={handleAddDiscovered} />
         <WidgetPanel
           theme={currentTheme}
           cardBg={computedCardBg}
           textColor={adaptiveTextColor}
           textShadow={adaptiveTextShadow}
           columns={isDock || isFloating ? 2 : 4}
+          {...widgets}
         />
         {sortedApps.length === 0 ? (
           <div
@@ -1718,7 +1974,7 @@ export default function App() {
             </button>
           </div>
         ) : (
-          <div className={`grid ${
+          <div ref={gridRef} className={`grid ${
             isDock 
               ? 'grid-cols-2 gap-2 pb-6' 
               : isFloating 
@@ -1761,58 +2017,30 @@ export default function App() {
           </div>
         )}
       </div>
+      </>
+      )}
 
-      {/* MODALS */}
-      <SettingsModal
-        isOpen={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
-        currentTheme={currentTheme}
-        onSelectTheme={(id) => {
-          setThemeId(id);
-          addToast(t('toast.themeApplied.title'), t('toast.themeApplied.msg', { name: THEMES[id].name }), 'success');
-        }}
-        glassOpacity={glassOpacity}
-        onGlassOpacityChange={setGlassOpacity}
-        layoutMode={layoutMode}
-        onLayoutModeChange={setLayoutMode}
-        autoStart={autoStart}
-        onToggleAutoStart={toggleAutoStart}
-        autoDiscover={autoDiscover}
-        onToggleAutoDiscover={() => setAutoDiscover(!autoDiscover)}
-        onResetLibrary={handleResetLibrary}
-      />
+      {overlays}
+    </div>
+  );
 
-      <AppModal
-        isOpen={isAppModalOpen}
-        onClose={() => {
-          setIsAppModalOpen(false);
-          setEditingApp(null);
-        }}
-        onSave={handleSaveApp}
-        allApps={apps}
-        categories={categories}
-        initialApp={editingApp}
-        defaultCategory={activeCategory}
-        theme={currentTheme}
-      />
-
-      <CategoryModal
-        isOpen={isCategoryModalOpen}
-        onClose={() => setIsCategoryModalOpen(false)}
-        categories={categories}
-        apps={apps}
-        onAddCategory={handleAddCategory}
-        onRenameCategory={handleRenameCategory}
-        onDeleteCategory={handleDeleteCategory}
-        theme={currentTheme}
-      />
-
-      {/* TOAST NOTIFICATIONS */}
-      <ToastContainer
-        toasts={toasts}
-        onDismiss={removeToast}
-        theme={currentTheme}
-      />
+  return (
+    <div
+      className={isIsland ? 'nexus-island' : 'contents'}
+      data-testid={isIsland ? 'island-view' : undefined}
+      data-state={isIsland ? (islandOpen ? 'open' : islandState?.slim ? 'slim' : 'closed') : undefined}
+      style={isIsland ? {
+        '--island-rest-width': islandState ? `${islandState.width}px` : undefined,
+        '--island-rest-height': islandState ? `${islandState.height}px` : undefined,
+        backgroundColor: computedBg,
+        color: adaptiveTextColor,
+        borderColor: currentTheme.cardBorder
+      } as React.CSSProperties : undefined}
+    >
+      {isIsland && !islandOpen && !islandState?.slim && (
+        <IslandClock color={currentTheme.accent} />
+      )}
+      {panel}
     </div>
   );
 }

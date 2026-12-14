@@ -1,86 +1,87 @@
-# ⚡ NEXUS - Next-Gen Glass Widget & Application Launcher
-
 <div align="center">
 
-[![License: Proprietary](https://img.shields.io/badge/License-Proprietary-orange.svg)]()
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-blue.svg)](https://www.typescriptlang.org/)
-[![React](https://img.shields.io/badge/React-19-61dafb.svg)](https://react.dev/)
-[![Electron](https://img.shields.io/badge/Electron-44+-47848F.svg)](https://www.electronjs.org/)
-[![Tailwind CSS](https://img.shields.io/badge/TailwindCSS-v3-38bdf8.svg)](https://tailwindcss.com/)
-[![Languages: EN | TR | DE | zh-CN | pt-BR | ja](https://img.shields.io/badge/Languages-EN%20%7C%20TR%20%7C%20DE%20%7C%20zh--CN%20%7C%20pt--BR%20%7C%20ja-blueviolet.svg)]()
+<img src="public/nexus_icon.png" width="88" alt="NEXUS">
 
-[🇬🇧 English](#-english) &nbsp;|&nbsp; [🇹🇷 Türkçe](#-türkçe)
+# NEXUS: Your Desktop Hub
+
+**A glass-style app launcher and system monitor for Windows. Completely free.**
+
+[**Get it free on the Microsoft Store**](https://apps.microsoft.com/detail/9P322GQP0JXC) ·
+[**Website**](https://aedogan.github.io/nexus-site/)
+
+[English](#english) · [Türkçe](#türkçe)
+
+<img src=".github/nexus.png" width="860" alt="NEXUS with launcher cards and widgets">
 
 </div>
 
 ---
 
-# 🇬🇧 English
+## English
 
-**NEXUS** is an ultra-fast, modern, glassmorphic desktop widget bar and modular application launcher engineered with React 19, TypeScript, Vite, and Electron. It provides an elegant HUD overlay with system status monitors, customizable productivity tools, application shortcuts, and interactive widgets.
+NEXUS keeps your apps, files and live system info in one panel on your desktop.
 
-### 🌟 Key Features
-- **Modern Glassmorphic HUD:** Transparent, blurred frosted-glass aesthetics with smooth micro-interactions.
-- **Application Dock & Quick Launcher:** Instant one-click launch for desktop tools, web links, and custom executables.
-- **Interactive Widgets:** System clock, calendar, weather forecast, quick notes, and resource tracking.
-- **Lightweight & High Performance:** Built on Vite and optimized Electron runtime for minimal memory overhead.
-- **Desktop Integration:** Native Windows system tray support, auto-hide and draggable overlay.
-- **Six languages:** English, Türkçe, Deutsch, 简体中文, Português (Brasil), 日本語 — the Windows language on first launch; dates and numbers follow Windows regional settings.
+> **NEXUS is free.** No purchase, no account, no ads, no telemetry.
 
-### 🛠️ Tech Stack
-- **Framework:** React 19, TypeScript, Vite
-- **Desktop Runtime:** Electron 44+
-- **Styling:** Tailwind CSS, PostCSS, Lucide Icons
-- **Packaging:** electron-builder via `scripts/pack.cjs` — NSIS installer and Microsoft Store MSIX; only the packaged copy is obfuscated
+### Download
+**[Microsoft Store → Nexus: Your Desktop Hub](https://apps.microsoft.com/detail/9P322GQP0JXC)** (Windows 10 and 11)
 
-### 🚀 Getting Started
+### Features
+- **Launcher:** add programs, files, folders, scripts and web links as cards and start them with one click.
+- **Work groups:** open a whole set of tools at once.
+- **Running status:** see what is running, then close, restart or locate it from its card.
+- **System widgets:** CPU and GPU usage and temperature, power meter, RAM.
+- **Everyday widgets:** clock, calendar, weather and quick notes.
+- **Glass themes:** ten light and dark themes with adjustable transparency.
+- **Six languages:** English, Türkçe, Deutsch, 简体中文, Português (Brasil), 日本語.
+
+Your data stays on your PC. The only internet connection is the weather widget, which sends the city you type to
+Open-Meteo. Temperature and power readings depend on what your hardware and drivers report.
+
+### Development
+Built with React 19, TypeScript, Vite, Tailwind CSS and Electron.
 
 ```bash
-# 1. Install dependencies
 npm install
-
-# 2. Run in development mode (Vite + Electron)
-npm run dev
-
-# 3. Build the Windows installer (NSIS)
-npm run build:setup
-
-# 4. Build NSIS + Microsoft Store (MSIX) packages
-npm run pack
+npm run dev          # Vite + Electron
+npm run build        # type check and production build
+npx vitest run       # unit tests
+npm run build:setup  # Windows installer (NSIS)
 ```
+
+The source here can be slightly ahead of the version on the Store.
+
+### License
+© 2026 Ahmet Ergun Doğan. All rights reserved. The app is free to use and the source is published for viewing; this
+repository does not grant a license to copy, modify or redistribute it.
+[Terms of Use](https://aedogan.github.io/nexus-site/terms-of-use/) ·
+[Privacy Policy](https://aedogan.github.io/nexus-site/privacy-policy/)
 
 ---
 
-# 🇹🇷 Türkçe
+## Türkçe
 
-**NEXUS**, React 19, TypeScript, Vite ve Electron altyapısıyla geliştirilmiş, ultra hızlı, modern ve glassmorphism (buzlu cam) tasarıma sahip yeni nesil bir masaüstü araç çubuğu ve uygulama başlatıcıdır.
+NEXUS uygulamalarını, dosyalarını ve canlı sistem bilgilerini masaüstünde tek panelde toplar.
 
-### 🌟 Temel Özellikler
-- **Modern Glassmorphism HUD:** Şeffaf, akıcı animasyonlara ve modern estetiğe sahip buzlu cam arayüzü.
-- **Uygulama Yuvası (Dock) & Hızlı Başlatıcı:** Sık kullanılan programlara, dosyalara ve bağlantılara tek tıkla anında erişim.
-- **Modüler Araçlar (Widgets):** Saat, takvim, hava durumu, hızlı notlar ve sistem kaynak göstergeleri.
-- **Düşük Kaynak Tüketimi:** Vite ve optimize Electron mimarisi sayesinde minimum RAM ve CPU kullanımı.
-- **Masaüstü Entegrasyonu:** Windows sistem tepsisi (system tray) desteği ve taşınabilir pencere.
-- **Altı dil:** English, Türkçe, Deutsch, 简体中文, Português (Brasil), 日本語 — ilk açılışta Windows dili; tarih ve sayılar Windows bölge ayarlarıyla.
+> **NEXUS ücretsizdir.** Satın alma, hesap, reklam ve telemetri yoktur.
 
-### 🛠️ Teknoloji Yığını
-- **Arayüz:** React 19, TypeScript, Vite
-- **Masaüstü Katmanı:** Electron 44+
-- **Stil & Tasarım:** Tailwind CSS, PostCSS, Lucide Icons
-- **Paketleme:** `scripts/pack.cjs` ile electron-builder — NSIS kurulum ve Microsoft Store MSIX; yalnız paket kopyası karartılır
+### İndir
+**[Microsoft Store → Nexus: Your Desktop Hub](https://apps.microsoft.com/detail/9P322GQP0JXC)** (Windows 10 ve 11) ·
+**[Web sitesi](https://aedogan.github.io/nexus-site/tr/)**
 
-### 🚀 Başlangıç
+### Özellikler
+- **Başlatıcı:** program, dosya, klasör, betik ve web bağlantılarını kart olarak ekle, tek tıkla aç.
+- **Çalışma grupları:** birlikte kullandığın araçların hepsini birden aç.
+- **Çalışma durumu:** neyin açık olduğunu gör; karttan kapat, yeniden başlat ya da dosya konumunu aç.
+- **Sistem araçları:** işlemci ve ekran kartı kullanımı, sıcaklığı, güç ölçer, RAM.
+- **Günlük araçlar:** saat, takvim, hava durumu ve hızlı notlar.
+- **Cam temalar:** saydamlığı ayarlanabilen on açık ve koyu tema.
+- **Altı dil:** English, Türkçe, Deutsch, 简体中文, Português (Brasil), 日本語.
 
-```bash
-# 1. Bağımlılıkları yükleyin
-npm install
+Verilerin bilgisayarında kalır. Tek internet bağlantısı, yazdığın şehri Open-Meteo'ya gönderen hava durumu aracıdır.
 
-# 2. Geliştirici modunda çalıştırın (Vite + Electron)
-npm run dev
-
-# 3. Windows kurulum paketini derleyin (NSIS)
-npm run build:setup
-
-# 4. NSIS + Microsoft Store (MSIX) paketleri
-npm run pack
-```
+### Lisans
+© 2026 Ahmet Ergun Doğan. Tüm hakları saklıdır. Uygulamayı kullanmak ücretsizdir. Kaynak kod incelenebilsin diye
+yayımlanır; bu depo kopyalama, değiştirme ya da yeniden dağıtma izni vermez.
+[Kullanım Koşulları](https://aedogan.github.io/nexus-site/kullanim-kosullari/) ·
+[KVKK](https://aedogan.github.io/nexus-site/kvkk/)

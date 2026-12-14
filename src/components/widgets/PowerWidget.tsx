@@ -121,3 +121,20 @@ export const PowerWidget: React.FC<WidgetBodyProps> = ({ size, theme }) => {
     </div>
   );
 };
+
+export type PowerScope = 'cpu' | 'gpu' | 'total';
+
+export function IslandPowerWidget({ scope, theme }: { scope: PowerScope; theme: WidgetBodyProps['theme'] }) {
+  const a = api();
+  const stats = usePoll<SensorStats>(a?.getSensorStats ? () => a.getSensorStats() : null);
+  const waited = useElapsed(9000);
+  const power = stats?.power;
+  const watts = scope === 'cpu' ? power?.cpuW : scope === 'gpu' ? power?.gpuW : sumOrNull(power?.cpuW, power?.gpuW);
+  const energy = scope === 'cpu' ? power?.cpuKWh : scope === 'gpu' ? power?.gpuKWh : sumOrNull(power?.cpuKWh, power?.gpuKWh);
+  return (
+    <div className="flex flex-col items-center gap-0.5" data-testid={'island-power-' + scope}>
+      <span className="text-2xl font-semibold tabular-nums">{power || waited ? fmtW(watts) : t('common.measuring')}</span>
+      <span className="text-xs tabular-nums" style={{ color: theme.textSecondary }}>{fmtKWh(energy)}</span>
+    </div>
+  );
+}

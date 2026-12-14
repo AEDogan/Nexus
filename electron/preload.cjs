@@ -45,7 +45,29 @@ contextBridge.exposeInMainWorld('electronAPI', {
   scanShortcuts: (opts) => ipcRenderer.invoke('scan-shortcuts', opts),
   selectFile: () => ipcRenderer.invoke('select-file'),
   selectFolder: () => ipcRenderer.invoke('select-folder'),
-  setLayoutMode: (mode) => ipcRenderer.invoke('set-layout-mode', mode),
+  setLayoutMode: (mode, displayId) => ipcRenderer.invoke('set-layout-mode', mode, displayId),
+  getDisplays: () => ipcRenderer.invoke('get-displays'),
+  setDrawerPinned: (pinned) => ipcRenderer.invoke('set-drawer-pinned', pinned === true),
+  setDrawerLocked: (locked) => ipcRenderer.invoke('set-drawer-locked', locked === true),
+  drawerMouseEnter: () => ipcRenderer.invoke('drawer-mouse-enter'),
+  drawerMouseLeave: () => ipcRenderer.invoke('drawer-mouse-leave'),
+  setTriggerTheme: (theme) => ipcRenderer.invoke('set-trigger-theme', theme),
+  onDrawerState: (callback) => {
+    const listener = (_event, val) => callback(val);
+    ipcRenderer.on('drawer-state', listener);
+    return () => ipcRenderer.removeListener('drawer-state', listener);
+  },
+  setIslandInteraction: (locked, large) => ipcRenderer.invoke('set-island-interaction', locked, large),
+  onIslandState: (callback) => {
+    const listener = (_event, state) => callback(state);
+    ipcRenderer.on('island-state', listener);
+    return () => ipcRenderer.removeListener('island-state', listener);
+  },
+  onDisplaysChanged: (callback) => {
+    const listener = (_event, val) => callback(val);
+    ipcRenderer.on('displays-changed', listener);
+    return () => ipcRenderer.removeListener('displays-changed', listener);
+  },
   setAlwaysOnTop: (flag) => ipcRenderer.invoke('set-always-on-top', flag),
   getAutoStart: () => ipcRenderer.invoke('get-auto-start'),
   setAutoStart: (enable) => ipcRenderer.invoke('set-auto-start', enable),

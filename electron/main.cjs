@@ -5,11 +5,34 @@ const fs = require('fs/promises');
 const fsSync = require('fs');
 const { spawn, execFile, execFileSync } = require('child_process');
 const { initSensors, getSensorStats, setPowerTracking, stopSensors } = require('./sensors.cjs');
+const { listExePaths } = require('./processes.cjs');
+const { createIsland } = require('./island.cjs');
 const { tm, setLang, systemLanguages, systemLocale } = require('./i18n.cjs');
 
 let mainWindow;
 let tray;
+let drawerTriggerWindow = null;
+let currentLayoutMode = 'right-dock';
+let requestedAlwaysOnTop = false;
+const LAYOUT_MODES = new Set(['right-dock', 'right-drawer', 'slim-rail', 'floating-widget', 'full', 'island']);
+let targetDisplayPref = 'rightmost';
+let drawerPinned = false;
+let drawerLocked = false;
+let drawerCloseTimer = null;
+let drawerHideTimer = null;
+let drawerWatchTimer = null;
+let drawerLastInsideAt = 0;
+let currentTriggerTheme = null;
+const DRAWER_CLOSE_DELAY_MS = 2500;
+const RIBBON_W = 26;
+const RIBBON_H = 104;
 app.isQuitting = false;
+
+const island = createIsland({
+  screen,
+  getWindow: () => mainWindow,
+  getDisplay: () => getTargetDisplay()
+});
 
 function getBoundsFilePath() {
   return path.join(app.getPath('userData'), 'window-bounds.json');
@@ -24,14 +47,21 @@ function loadSavedBounds() {
       return null;
     }
 
-    const primaryDisplay = screen.getPrimaryDisplay();
-    const { x, y, width, height } = primaryDisplay.workArea;
+    const rawX = typeof data.x === 'number' ? Math.round(data.x) : 0;
+    const rawY = typeof data.y === 'number' ? Math.round(data.y) : 0;
+    const matchDisplay = screen.getDisplayMatching({
+      x: rawX,
+      y: rawY,
+      width: Math.max(100, Math.round(data.width)),
+      height: Math.max(100, Math.round(data.height))
+    });
+    const { x, y, width, height } = matchDisplay.workArea;
 
-    const savedWidth = Math.min(width, Math.max(320, Math.round(data.width)));
-    const savedHeight = Math.min(height, Math.max(250, Math.round(data.height)));
+    const savedWidth = Math.min(width, Math.max(72, Math.round(data.width)));
+    const savedHeight = Math.min(height, Math.max(56, Math.round(data.height)));
 
-    let savedX = typeof data.x === 'number' ? Math.round(data.x) : width - savedWidth;
-    let savedY = typeof data.y === 'number' ? Math.round(data.y) : 0;
+    let savedX = typeof data.x === 'number' ? rawX : (x + width - savedWidth);
+    let savedY = typeof data.y === 'number' ? rawY : y;
 
     // Keep on-screen gracefully
     if (savedX < x) savedX = x;
@@ -54,6 +84,7 @@ function loadSavedBounds() {
 const SNAP_THRESHOLD = 36; // px threshold for magnetic edge snap
 
 function snapToDisplayEdges() {
+  if (currentLayoutMode === 'island') return;
   if (!mainWindow || mainWindow.isDestroyed() || mainWindow.isMinimized()) return;
   try {
     const bounds = mainWindow.getBounds();
@@ -105,10 +136,10 @@ function saveCurrentBounds() {
     clearTimeout(saveBoundsTimer);
     saveBoundsTimer = null;
   }
-  if (!mainWindow || mainWindow.isDestroyed() || mainWindow.isMinimized()) return;
+  if (currentLayoutMode === 'island' || !mainWindow || mainWindow.isDestroyed() || mainWindow.isMinimized()) return;
   try {
     const bounds = mainWindow.getBounds();
-    if (!bounds || bounds.width < 250 || bounds.height < 150) return;
+    if (!bounds || bounds.width < 60 || bounds.height < 48) return;
     const filePath = getBoundsFilePath();
     const dir = path.dirname(filePath);
     if (!fsSync.existsSync(dir)) {
@@ -150,14 +181,28 @@ function isTrustedSender(event) {
 }
 
 function toggleWindow() {
+  if (currentLayoutMode === 'island' && mainWindow && !mainWindow.isDestroyed()) {
+    island.toggle();
+    return;
+  }
   if (!mainWindow || mainWindow.isDestroyed()) createWindow();
   else if (mainWindow.isVisible()) {
     saveCurrentBounds();
+    if (currentLayoutMode === 'right-drawer') {
+      mainWindow.setIgnoreMouseEvents(true);
+      mainWindow.webContents.send('drawer-state', { open: false });
+      ensureDrawerTrigger();
+    }
     mainWindow.hide();
   } else {
     if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.show();
-    mainWindow.focus();
+    if (currentLayoutMode === 'right-drawer') {
+      openDrawer();
+    } else {
+      mainWindow.setIgnoreMouseEvents(false);
+      mainWindow.show();
+      mainWindow.focus();
+    }
   }
 }
 
@@ -312,6 +357,8 @@ function createWindow() {
     backgroundColor: '#00000000',
     hasShadow: false,
     resizable: true,
+    minWidth: 72,
+    minHeight: 56,
     alwaysOnTop: false,
     skipTaskbar: true,
     icon: path.join(__dirname, '../public/nexus_icon.ico'),
@@ -341,17 +388,19 @@ function createWindow() {
     saveCurrentBounds();
     if (!app.isQuitting) {
       event.preventDefault();
-      mainWindow.hide();
+      if (currentLayoutMode === 'island') island.pause();
+      else mainWindow.hide();
     }
   });
   mainWindow.on('minimize', (event) => {
     saveCurrentBounds();
     if (!app.isQuitting) {
       event.preventDefault();
-      mainWindow.hide();
+      if (currentLayoutMode === 'island') island.pause();
+      else mainWindow.hide();
     }
   });
-  mainWindow.on('closed', () => { mainWindow = null; });
+  mainWindow.on('closed', () => { island.stop(); mainWindow = null; });
 
   // Security Hardening: Prevent untrusted external navigation & restrict popups
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -396,6 +445,10 @@ if (!gotTheLock) {
   app.on('second-instance', () => {
     // İkinci bir kopya başlatılmak istendiğinde mevcut pencereyi öne getir ve odakla
     if (mainWindow && !mainWindow.isDestroyed()) {
+      if (currentLayoutMode === 'island') {
+        island.open();
+        return;
+      }
       if (!mainWindow.isVisible()) mainWindow.show();
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.focus();
@@ -422,6 +475,7 @@ if (!gotTheLock) {
     createWindow();
     createTray();
     setupWallpaperWatcher();
+    setupDisplayWatchers();
 
     app.on('activate', function () {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -437,6 +491,8 @@ app.on('before-quit', () => {
 app.on('window-all-closed', () => {});
 app.on('will-quit', () => {
   stopSensors();
+  island.stop();
+  destroyDrawerTrigger();
   if (tray && !tray.isDestroyed()) tray.destroy();
 });
 
@@ -608,12 +664,18 @@ function resolveExeTarget(p) {
   return null;
 }
 
-// Çalışan süreçler: küçük harf .exe yolu -> [pid]. Tek asenkron PowerShell çağrısı.
+// Çalışan süreçler: küçük harf .exe yolu -> [pid]. Önce Windows API (koffi, ~5 ms, PowerShell açmaz;
+// NEX-020), kullanılamazsa eski tek asenkron PowerShell çağrısı.
 let runningCache = { at: 0, map: new Map() };
 function getRunningExePaths() {
   if (Date.now() - runningCache.at < 1000) return Promise.resolve(runningCache.map);
+  if (process.platform !== 'win32') return Promise.resolve(new Map());
+  const native = listExePaths();
+  if (native) {
+    runningCache = { at: Date.now(), map: native };
+    return Promise.resolve(native);
+  }
   return new Promise((resolve) => {
-    if (process.platform !== 'win32') return resolve(new Map());
     execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
       'Get-Process | Where-Object { $_.Path } | ForEach-Object { "$($_.Id)|$($_.Path)" }'],
     { encoding: 'utf-8', timeout: 8000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }, (err, stdout) => {
@@ -1245,47 +1307,322 @@ ipcMain.handle('select-folder', async (event) => {
   };
 });
 
-// 3. Layout / Widget Shape Mode (Right Dock 1/3, Floating Widget, Full Screen)
-function setLayoutMode(mode) {
-  if (!mainWindow) return;
-  const primaryDisplay = screen.getPrimaryDisplay();
-  const { width, height } = primaryDisplay.workAreaSize;
+// 3. Layout / Widget Shape Mode & Multi-Monitor Support (NEX-023)
+function getTargetDisplay(displayPref = targetDisplayPref) {
+  const displays = screen.getAllDisplays();
+  const primary = screen.getPrimaryDisplay();
+  if (!displays || displays.length === 0) return primary;
 
-  if (mode === 'right-dock') {
+  if (displayPref && displayPref !== 'rightmost') {
+    const matched = displays.find((d) => String(d.id) === String(displayPref));
+    if (matched) return matched;
+  }
+
+  // En sağdaki dış kenar (sağında başka monitör olmayan ekran)
+  return displays.reduce((best, d) => {
+    const bestRight = best.workArea.x + best.workArea.width;
+    const dRight = d.workArea.x + d.workArea.width;
+    return dRight > bestRight ? d : best;
+  }, primary);
+}
+
+function getDisplayList() {
+  const displays = screen.getAllDisplays();
+  const primary = screen.getPrimaryDisplay();
+  const rightmost = getTargetDisplay('rightmost');
+  return displays.map((d, idx) => ({
+    id: String(d.id),
+    label: d.label || `Display ${idx + 1}`,
+    width: d.bounds.width,
+    height: d.bounds.height,
+    isPrimary: d.id === primary.id,
+    isRightmost: d.id === rightmost.id
+  }));
+}
+
+function clearDrawerTimers() {
+  if (drawerCloseTimer) { clearTimeout(drawerCloseTimer); drawerCloseTimer = null; }
+  if (drawerHideTimer) { clearTimeout(drawerHideTimer); drawerHideTimer = null; }
+  if (drawerWatchTimer) { clearInterval(drawerWatchTimer); drawerWatchTimer = null; }
+}
+
+function isCursorInsideMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) return false;
+  const pt = screen.getCursorScreenPoint();
+  const b = mainWindow.getBounds();
+  return pt.x >= b.x && pt.x <= b.x + b.width && pt.y >= b.y && pt.y <= b.y + b.height;
+}
+
+function closeDrawerNow() {
+  if (!mainWindow || mainWindow.isDestroyed() || currentLayoutMode !== 'right-drawer') return;
+  if (drawerPinned || drawerLocked) return;
+  clearDrawerTimers();
+  mainWindow.setIgnoreMouseEvents(true);
+  mainWindow.webContents.send('drawer-state', { open: false });
+  drawerHideTimer = setTimeout(() => {
+    drawerHideTimer = null;
+    if (!mainWindow || mainWindow.isDestroyed() || currentLayoutMode !== 'right-drawer') return;
+    if (drawerPinned || drawerLocked) {
+      mainWindow.setIgnoreMouseEvents(false);
+      return;
+    }
+    mainWindow.hide();
+    ensureDrawerTrigger();
+  }, 220);
+}
+
+function startDrawerWatch() {
+  if (drawerWatchTimer) clearInterval(drawerWatchTimer);
+  drawerLastInsideAt = Date.now();
+  drawerWatchTimer = setInterval(() => {
+    if (!mainWindow || mainWindow.isDestroyed() || currentLayoutMode !== 'right-drawer' || !mainWindow.isVisible()) {
+      clearDrawerTimers();
+      return;
+    }
+    if (drawerPinned || drawerLocked) {
+      drawerLastInsideAt = Date.now();
+      return;
+    }
+    if (isCursorInsideMainWindow()) {
+      drawerLastInsideAt = Date.now();
+    } else if (Date.now() - drawerLastInsideAt >= DRAWER_CLOSE_DELAY_MS) {
+      closeDrawerNow();
+    }
+  }, 200);
+}
+
+function destroyDrawerTrigger() {
+  clearDrawerTimers();
+  if (drawerTriggerWindow && !drawerTriggerWindow.isDestroyed()) {
+    drawerTriggerWindow.destroy();
+  }
+  drawerTriggerWindow = null;
+}
+
+function positionDrawerTrigger() {
+  if (!drawerTriggerWindow || drawerTriggerWindow.isDestroyed()) return;
+  const disp = getTargetDisplay(targetDisplayPref);
+  const wa = disp.workArea;
+  drawerTriggerWindow.setSize(RIBBON_W, RIBBON_H);
+  const actualW = drawerTriggerWindow.getBounds().width || RIBBON_W;
+  const actualH = drawerTriggerWindow.getBounds().height || RIBBON_H;
+  drawerTriggerWindow.setBounds({
+    x: wa.x + wa.width - actualW,
+    y: wa.y + Math.round((wa.height - actualH) / 2),
+    width: actualW,
+    height: actualH
+  });
+}
+
+let win32SetWindowPos;
+function sendWindowToBottom(win) {
+  if (process.platform !== 'win32' || !win || win.isDestroyed()) return;
+  try {
+    if (win32SetWindowPos === undefined) {
+      const koffi = require('koffi');
+      const user32 = koffi.load('user32.dll');
+      win32SetWindowPos = user32.func('int SetWindowPos(uintptr_t hWnd, uintptr_t hWndInsertAfter, int X, int Y, int cx, int cy, uint32_t uFlags)');
+    }
+    if (!win32SetWindowPos) return;
+    const handle = win.getNativeWindowHandle();
+    const hwnd = handle.length >= 8 ? handle.readBigUInt64LE(0) : BigInt(handle.readUInt32LE(0));
+    // HWND_BOTTOM (1), SWP_NOSIZE (0x0001) | SWP_NOMOVE (0x0002) | SWP_NOACTIVATE (0x0010)
+    win32SetWindowPos(hwnd, 1n, 0, 0, 0, 0, 0x0013);
+  } catch {
+    win32SetWindowPos = null;
+  }
+}
+
+function ensureDrawerTrigger() {
+  if (currentLayoutMode !== 'right-drawer' || drawerPinned) {
+    destroyDrawerTrigger();
+    return;
+  }
+  const disp = getTargetDisplay(targetDisplayPref);
+  const wa = disp.workArea;
+  const x = wa.x + wa.width - RIBBON_W;
+  const y = wa.y + Math.round((wa.height - RIBBON_H) / 2);
+  if (!drawerTriggerWindow || drawerTriggerWindow.isDestroyed()) {
+    drawerTriggerWindow = new BrowserWindow({
+      x,
+      y,
+      width: RIBBON_W,
+      height: RIBBON_H,
+      minWidth: RIBBON_W,
+      minHeight: RIBBON_H,
+      useContentSize: true,
+      show: false,
+      frame: false,
+      transparent: true,
+      backgroundColor: '#00000000',
+      hasShadow: false,
+      resizable: false,
+      movable: false,
+      minimizable: false,
+      maximizable: false,
+      focusable: false,
+      alwaysOnTop: false,
+      skipTaskbar: true,
+      webPreferences: {
+        preload: path.join(__dirname, 'trigger-preload.cjs'),
+        nodeIntegration: false,
+        contextIsolation: true
+      }
+    });
+    drawerTriggerWindow.webContents.on('did-finish-load', () => {
+      if (currentTriggerTheme && drawerTriggerWindow && !drawerTriggerWindow.isDestroyed()) {
+        drawerTriggerWindow.webContents.send('trigger-theme', currentTriggerTheme);
+      }
+    });
+    drawerTriggerWindow.loadFile(path.join(__dirname, 'trigger.html'));
+    positionDrawerTrigger();
+    drawerTriggerWindow.showInactive();
+    sendWindowToBottom(drawerTriggerWindow);
+    drawerTriggerWindow.on('closed', () => { drawerTriggerWindow = null; });
+  } else {
+    positionDrawerTrigger();
+    if (!drawerTriggerWindow.isVisible()) drawerTriggerWindow.showInactive();
+    sendWindowToBottom(drawerTriggerWindow);
+  }
+}
+
+function openDrawer() {
+  if (!mainWindow || mainWindow.isDestroyed() || currentLayoutMode !== 'right-drawer') return;
+  clearDrawerTimers();
+  if (drawerTriggerWindow && !drawerTriggerWindow.isDestroyed() && drawerTriggerWindow.isVisible()) {
+    drawerTriggerWindow.hide();
+  }
+  mainWindow.setIgnoreMouseEvents(false);
+  mainWindow.setAlwaysOnTop(true, 'floating');
+  if (!mainWindow.isVisible()) mainWindow.showInactive();
+  mainWindow.webContents.send('drawer-state', { open: true });
+  startDrawerWatch();
+}
+
+function scheduleDrawerClose() {
+  if (!mainWindow || mainWindow.isDestroyed() || currentLayoutMode !== 'right-drawer') return;
+  if (drawerPinned || drawerLocked) return;
+  if (!drawerWatchTimer) startDrawerWatch();
+}
+
+ipcMain.on('drawer-trigger-enter', (event) => {
+  if (!drawerTriggerWindow || drawerTriggerWindow.isDestroyed()) return;
+  if (event.sender.id !== drawerTriggerWindow.webContents.id) return;
+  openDrawer();
+});
+
+function setupDisplayWatchers() {
+  const onDisplayChange = () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('displays-changed', getDisplayList());
+      if (currentLayoutMode === 'island') {
+        island.refreshDisplay();
+      } else if (['right-drawer', 'slim-rail'].includes(currentLayoutMode)) {
+        setLayoutMode(currentLayoutMode, targetDisplayPref);
+      }
+    }
+  };
+  screen.on('display-added', onDisplayChange);
+  screen.on('display-removed', onDisplayChange);
+  screen.on('display-metrics-changed', onDisplayChange);
+}
+
+function setLayoutMode(mode, displayId) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const nextMode = mode === 'top-bar' ? 'right-dock' : mode;
+  if (!LAYOUT_MODES.has(nextMode)) return currentLayoutMode;
+  const previousMode = currentLayoutMode;
+  if (nextMode === 'island' && previousMode !== 'island') saveCurrentBounds();
+  currentLayoutMode = nextMode;
+  if (typeof displayId === 'string' && displayId) targetDisplayPref = displayId;
+
+  if (currentLayoutMode === 'island') {
+    destroyDrawerTrigger();
+    island.start();
+    return currentLayoutMode;
+  }
+  if (previousMode === 'island') {
+    island.stop();
+    mainWindow.setAlwaysOnTop(requestedAlwaysOnTop);
+  }
+
+  const disp = getTargetDisplay(targetDisplayPref);
+  const wa = disp.workArea;
+
+  const computeDockWidth = () => {
     const savedBounds = loadSavedBounds();
-    const currentBounds = mainWindow.getBounds();
-    const preferredWidth = (savedBounds && savedBounds.width >= 320 && savedBounds.width < width)
+    const currentBounds = previousMode === 'island' ? null : mainWindow.getBounds();
+    const preferredWidth = (savedBounds && savedBounds.width >= 320 && savedBounds.width < wa.width)
       ? savedBounds.width
-      : (currentBounds && currentBounds.width >= 320 && currentBounds.width < width)
+      : (currentBounds && currentBounds.width >= 320 && currentBounds.width < wa.width)
         ? currentBounds.width
-        : Math.max(400, Math.round(width / 3));
+        : Math.max(400, Math.round(wa.width / 3));
+    return Math.min(wa.width - 50, Math.max(320, preferredWidth));
+  };
 
-    const dockWidth = Math.min(width - 50, Math.max(320, preferredWidth));
+  if (currentLayoutMode !== 'right-drawer') {
+    mainWindow.setIgnoreMouseEvents(false);
+  }
+
+  if (currentLayoutMode === 'right-dock') {
+    destroyDrawerTrigger();
+    const dockWidth = computeDockWidth();
     mainWindow.setBounds({
-      x: width - dockWidth,
-      y: 0,
+      x: wa.x + wa.width - dockWidth,
+      y: wa.y,
       width: dockWidth,
-      height: height
+      height: wa.height
     });
-  } else if (mode === 'floating-widget') {
+    if (!mainWindow.isVisible()) mainWindow.show();
+  } else if (currentLayoutMode === 'right-drawer') {
+    const dockWidth = computeDockWidth();
     mainWindow.setBounds({
-      x: width - 440,
-      y: 80,
+      x: wa.x + wa.width - dockWidth,
+      y: wa.y,
+      width: dockWidth,
+      height: wa.height
+    });
+    mainWindow.setAlwaysOnTop(true, 'floating');
+    if (drawerPinned) {
+      destroyDrawerTrigger();
+      if (!mainWindow.isVisible()) mainWindow.show();
+      mainWindow.webContents.send('drawer-state', { open: true });
+    } else {
+      openDrawer();
+    }
+  } else if (currentLayoutMode === 'slim-rail') {
+    destroyDrawerTrigger();
+    const railWidth = 84;
+    mainWindow.setBounds({
+      x: wa.x + wa.width - railWidth,
+      y: wa.y,
+      width: railWidth,
+      height: wa.height
+    });
+    if (!mainWindow.isVisible()) mainWindow.show();
+  } else if (currentLayoutMode === 'floating-widget') {
+    destroyDrawerTrigger();
+    mainWindow.setBounds({
+      x: wa.x + wa.width - 440,
+      y: wa.y + 80,
       width: 400,
-      height: Math.min(760, height - 120)
+      height: Math.min(760, wa.height - 120)
     });
-  } else if (mode === 'full') {
-    const fullWidth = Math.min(1200, width - 60);
-    const fullHeight = Math.min(850, height - 60);
+    if (!mainWindow.isVisible()) mainWindow.show();
+  } else if (currentLayoutMode === 'full') {
+    destroyDrawerTrigger();
+    const fullWidth = Math.min(1200, wa.width - 60);
+    const fullHeight = Math.min(850, wa.height - 60);
     mainWindow.setBounds({
-      x: Math.round((width - fullWidth) / 2),
-      y: Math.round((height - fullHeight) / 2),
+      x: wa.x + Math.round((wa.width - fullWidth) / 2),
+      y: wa.y + Math.round((wa.height - fullHeight) / 2),
       width: fullWidth,
       height: fullHeight
     });
+    if (!mainWindow.isVisible()) mainWindow.show();
   }
   saveCurrentBounds();
-  return mode;
+  return currentLayoutMode;
 }
 
 // Arayüz dili (NEX-014): tepsi menüsü ve hata metinleri bu dile geçer
@@ -1295,9 +1632,70 @@ ipcMain.handle('set-language', (event, lang) => {
   return true;
 });
 
-ipcMain.handle('set-layout-mode', (event, mode) => {
+ipcMain.handle('set-layout-mode', (event, mode, displayId) => {
   if (!isTrustedSender(event)) return;
-  return setLayoutMode(mode);
+  return setLayoutMode(mode, displayId);
+});
+
+ipcMain.handle('set-island-interaction', (event, locked, large) => {
+  if (!isTrustedSender(event) || currentLayoutMode !== 'island') return;
+  island.setInteraction(locked === true, large === true);
+});
+
+ipcMain.handle('get-displays', (event) => {
+  if (!isTrustedSender(event)) return [];
+  return getDisplayList();
+});
+
+ipcMain.handle('set-drawer-pinned', (event, pinned) => {
+  if (!isTrustedSender(event)) return false;
+  drawerPinned = Boolean(pinned);
+  if (currentLayoutMode === 'right-drawer') {
+    if (drawerPinned) {
+      clearDrawerTimers();
+      destroyDrawerTrigger();
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        if (!mainWindow.isVisible()) mainWindow.show();
+        mainWindow.webContents.send('drawer-state', { open: true });
+      }
+    } else {
+      ensureDrawerTrigger();
+    }
+  }
+  return drawerPinned;
+});
+
+ipcMain.handle('set-drawer-locked', (event, locked) => {
+  if (!isTrustedSender(event)) return false;
+  drawerLocked = Boolean(locked);
+  if (drawerLocked) drawerLastInsideAt = Date.now();
+  return drawerLocked;
+});
+
+ipcMain.handle('drawer-mouse-enter', (event) => {
+  if (!isTrustedSender(event)) return;
+  openDrawer();
+});
+
+ipcMain.handle('drawer-mouse-leave', (event) => {
+  if (!isTrustedSender(event)) return;
+  scheduleDrawerClose();
+});
+
+ipcMain.handle('set-trigger-theme', (event, theme) => {
+  if (!isTrustedSender(event) || !theme || typeof theme !== 'object') return false;
+  currentTriggerTheme = {
+    bodyBg: String(theme.bodyBg || ''),
+    cardBorder: String(theme.cardBorder || ''),
+    accent: String(theme.accent || ''),
+    textPrimary: String(theme.textPrimary || ''),
+    isLight: Boolean(theme.isLight),
+    bgAlpha: typeof theme.bgAlpha === 'number' ? theme.bgAlpha : undefined
+  };
+  if (drawerTriggerWindow && !drawerTriggerWindow.isDestroyed()) {
+    drawerTriggerWindow.webContents.send('trigger-theme', currentTriggerTheme);
+  }
+  return true;
 });
 
 ipcMain.handle('get-auto-start', (event) => {
@@ -1320,8 +1718,9 @@ ipcMain.handle('toggle-window', (event) => {
 // 4. Always on Top Pinning
 ipcMain.handle('set-always-on-top', (event, flag) => {
   if (!isTrustedSender(event)) return false;
+  requestedAlwaysOnTop = Boolean(flag);
   if (mainWindow) {
-    mainWindow.setAlwaysOnTop(Boolean(flag));
+    if (currentLayoutMode !== 'island') mainWindow.setAlwaysOnTop(requestedAlwaysOnTop);
     return mainWindow.isAlwaysOnTop();
   }
   return false;
@@ -1332,7 +1731,19 @@ ipcMain.handle('window-control', (event, action) => {
   if (!isTrustedSender(event) || !mainWindow) return;
   saveCurrentBounds();
   if (action === 'minimize' || action === 'close') {
-    if (!app.isQuitting) mainWindow.hide();
+    if (!app.isQuitting) {
+      if (currentLayoutMode === 'island') {
+        if (action === 'minimize') island.pause();
+        else island.close();
+        return;
+      }
+      if (currentLayoutMode === 'right-drawer') {
+        mainWindow.setIgnoreMouseEvents(true);
+        mainWindow.webContents.send('drawer-state', { open: false });
+        ensureDrawerTrigger();
+      }
+      mainWindow.hide();
+    }
     else if (action === 'close') mainWindow.close();
     else mainWindow.minimize();
   }

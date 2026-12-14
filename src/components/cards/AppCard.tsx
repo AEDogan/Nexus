@@ -172,7 +172,9 @@ export const AppCard: React.FC<AppCardProps> = ({
               </span>
             )}
             {isRunning && (
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" title={t('card.running')} />
+              // Sonsuz nabız saydam/bulanık pencereyi saniyede 60 kez yeniden çizdiriyordu (2 çalışan uygulamayla
+              // ~0,9 çekirdek, NEX-020). Çalışmaya başlayınca 3 kez (~6 sn) yanıp söner, sonra sabit yeşil kalır.
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" style={{ animationIterationCount: 3 }} title={t('card.running')} />
             )}
           </div>
         </div>

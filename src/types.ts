@@ -23,7 +23,29 @@ export interface NexusApp {
   subApps?: string[];
 }
 
-export type LayoutMode = 'right-dock' | 'floating-widget' | 'full';
+export type LayoutMode =
+  | 'right-dock'
+  | 'floating-widget'
+  | 'full'
+  | 'right-drawer'
+  | 'slim-rail'
+  | 'island';
+
+export interface IslandState {
+  open: boolean;
+  slim: boolean;
+  width: number;
+  height: number;
+}
+
+export interface DisplayOption {
+  id: string;
+  label: string;
+  width: number;
+  height: number;
+  isPrimary: boolean;
+  isRightmost: boolean;
+}
 
 export type SortMode = 'custom' | 'name-asc' | 'name-desc' | 'most-used' | 'recently-used';
 
